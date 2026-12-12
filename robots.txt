@@ -1,12 +1,13 @@
 # robots.txt for Pixelian projects.
-# Default: block all crawlers. Change to "Allow: /" when the site goes live.
+# By default, disallow all compliant web crawlers.
+# Enable production crawling when the site goes live.
 
 User-agent: *
 Disallow: /
 
-# Uncomment the block below at launch and remove the block above.
+# At launch, remove the development rules and uncomment the production rules below.
 # User-agent: *
 # Allow: /
 # Disallow: /api/
 # Disallow: /data/
-# Sitemap: https://YourDomain/sitemap.xml
+# Sitemap: https://yourdomain.com/sitemap.xml

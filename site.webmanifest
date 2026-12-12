@@ -8,7 +8,8 @@
     "orientation": "any",
     "background_color": "#000000",
     "theme_color": "#000000",
-    "icons": [
+    "icons": 
+    [
         {
             "src": "/icons/android-chrome-192x192.png",
             "sizes": "192x192",

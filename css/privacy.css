@@ -1,0 +1,137 @@
+/**
+ * Footer privacy control and appearance preferences.
+ *
+ * @copyright Copyright (c) 2026 Antranik Agopian
+ * @license Pixelian License (see LICENSE)
+ * @author Antranik Agopian <hello@antranik.dev>
+ */
+
+/* FOOTER */
+
+footer .legal .core-privacy-link
+{
+    margin-bottom: 0.25rem;
+}
+
+.core-privacy-link
+{
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
+.core-privacy-label
+{
+    display: inline-block;
+    padding-bottom: 0.125rem;
+    transition: color 0.15s ease, text-shadow 0.15s ease;
+}
+
+.core-privacy-link:hover .core-privacy-label, .core-privacy-link:focus-visible .core-privacy-label
+{
+    color: var(--site-accent);
+    text-shadow: 0 0 6px var(--site-accent);
+    background-image: repeating-linear-gradient(to right, var(--site-accent) 0 0.3em, transparent 0.3em 0.45em);
+    background-size: 0.45em 0.0625rem;
+    background-position: bottom left;
+    background-repeat: repeat-x;
+}
+
+.core-privacy-link:focus-visible
+{
+    outline: 2px dashed var(--site-button-focus);
+    outline-offset: 0.125rem;
+}
+
+/* DIALOG */
+
+.core-privacy-help
+{
+    white-space: pre-line;
+}
+
+.core-panel-window.core-privacy
+{
+    box-sizing: border-box;
+    width: min(26.25rem, var(--panel-window-available-width));
+    min-width: min(20rem, var(--panel-window-available-width));
+    max-width: var(--panel-window-available-width);
+    min-height: min(10rem, calc(100vh - 2.5rem));
+}
+
+.core-privacy .core-panel-content
+{
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+    padding: 1rem;
+    overflow: auto;
+    text-align: left;
+}
+
+.core-privacy .core-privacy-help, .core-privacy .core-privacy-error
+{
+    margin: 0;
+    color: var(--panel-text);
+    font-size: var(--fs-ui-lg, 0.875rem);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.core-privacy .core-privacy-error
+{
+    opacity: 1;
+}
+
+/* OPTIONS */
+
+.core-privacy-option
+{
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    color: var(--panel-text);
+    font-size: var(--fs-ui-lg, 0.875rem);
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.core-privacy-option input
+{
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--panel-accent);
+}
+
+.core-privacy-option input:focus-visible
+{
+    outline: 2px dashed var(--panel-accent);
+    outline-offset: 0.125rem;
+}
+
+/* ACTIONS */
+
+.core-privacy-actions
+{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}
+
+/* MOTION */
+
+@media (prefers-reduced-motion: reduce)
+{
+    .core-privacy-label
+    {
+        transition: none;
+    }
+}

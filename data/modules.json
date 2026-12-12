@@ -1,5 +1,14 @@
 {
-    "modules": [
-        { "name": "card", "target": "#module", "position": "first" }
+    "modules": 
+    [
+        {
+            "name": "card",
+            "target": "#module",
+            "position": "first",
+            "placeholders": 
+            {
+                "{cardLabel}": "Featured content"
+            }
+        }
     ]
 }

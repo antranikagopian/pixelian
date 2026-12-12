@@ -1,53 +1,57 @@
 # Pixelian
 
-**Pixelian** is a source-available, modular frontend template for PHP projects, created by [Antranik Agopian](https://antranik.dev). It combines reusable UI components, theme management, and a configurable module system so you can build your own experience without starting from scratch.
+Pixelian is a source-available, modular foundation for PHP projects, created by Antranik Agopian. It provides a configurable site shell, reusable interface components, shared services, and an extensible module system.
 
-The name combines *pixel* with the Armenian surname suffix *-ian*, representing a "family of pixels."
+The name combines *pixel* with the Armenian surname suffix *-ian*, representing a family of pixels.
 
 ## Features
 
-- **UI components:** Panels, draggable and resizable windows, a taskbar, theme controls, and error dialogs.
-- **Module system:** Enable modules and configure their placement through `data/modules.json`. The included Card module is a starting example.
-- **Pixel patterns:** Define named patterns in `data/site.json` for the loader, branding, errors, and no-JavaScript fallback.
-- **Core utilities:** Events, API requests, HTML sanitization, version checks, and shared helpers.
-- **Accessible foundations:** Keyboard focus styling, reduced-motion support, and accessible error states.
+- Draggable, resizable windows with keyboard focus management and taskbar controls.
+- Independent site and panel themes, with opt-in storage for theme preferences and window layouts.
+- Named pixel patterns for branding, error screens, and the maintenance page.
+- Maintenance mode with UTC completion estimates, revised estimates, custom messages, and refresh controls.
+- Configurable module placement, dependency checks, and scoped JSON placeholders.
+- Shared services for HTTP requests, browser storage, status polling, and Server-Sent Events (SSE).
 
 ## Requirements
 
-- PHP `8.4.27+`
-- nginx `1.26.3+` for the documented production setup; local development uses PHP's built-in server
+- PHP `8.4.27` or newer.
+- A modern browser with JavaScript enabled.
+- nginx `1.26.3` or newer for the documented production setup. Local development can use PHP's built-in server.
 
 ## Quick start
+
+From the repository root, run the setup script and start the local development server:
 
 ```bash
 ./setup.sh
 php -S localhost:8000
 ```
 
-Open <http://localhost:8000>.
+Open [localhost:8000](http://localhost:8000) to view the site. Use the setup script's optional cleanup only in a separate deployment copy.
 
-`setup.sh` fills the project's `Your*` placeholders and creates `media/`. It also offers optional cleanup for a separate deployment copy. **Do not run the cleanup in your development repository**.
+| File                     | What to configure                                                  |
+| ------------------------ | ------------------------------------------------------------------ |
+| `data/site.json`         | Branding, footer, pixel artwork, and maintenance settings.         |
+| `data/modules.json`      | Active modules, mount positions, and module-specific placeholders. |
+| `data/card.json`         | Content displayed by the included Card module.                     |
+| `data/placeholders.json` | Optional project-wide placeholders.                                |
+| `index.php`              | Page metadata, loader settings, and navigation error messages.     |
 
-Customize these files:
-
-| File                | Purpose                                                       |
-| ------------------- | ------------------------------------------------------------- |
-| `data/site.json`    | Branding, footer, and pixel patterns                          |
-| `data/modules.json` | Active modules and mount positions                            |
-| `data/card.json`    | Content for the included Card module                          |
-| `index.php`         | Page metadata, loader settings, and navigation error messages |
-| `icons/`, `media/`  | Your icons and media                                          |
-
-For detailed configuration options, see [Configuration](docs/configuration.md). To build custom modules, see [Modules](docs/modules.md).
+This development version requires `schemaVersion` in `data/site.json` to be the integer `3`. When upgrading an existing site, follow the [schema migration instructions](docs/configuration.md#schema-migration).
 
 ## Scope
 
-Pixelian is a frontend foundation, not a complete application. Authentication, backend API endpoints, and application-specific routing are left to your project.
+Pixelian currently focuses on the frontend, providing a configurable site shell, reusable interface components, shared services, a module system, and maintenance functionality. Applications are responsible for their own content, backend logic, authentication, and authorization.
 
 ## License
 
-Pixelian is available for personal and commercial projects under the [Pixelian LICENSE](LICENSE). See the license for usage, modification, and attribution requirements.
+See [LICENSE](LICENSE) for usage, distribution, and attribution requirements.
 
 ## Documentation
 
-Start with the [GUIDE](GUIDE.md) for the documentation index and architecture. For release history, see [CHANGELOG](CHANGELOG.md); for vulnerability reporting, see [SECURITY](SECURITY.md).
+| Document                  | Covers                                                        |
+| ------------------------- | ------------------------------------------------------------- |
+| [GUIDE](GUIDE.md)         | Architecture, startup, and the technical documentation index. |
+| [CHANGELOG](CHANGELOG.md) | Release history, compatibility changes, and migrations.       |
+| [SECURITY](SECURITY.md)   | Supported releases and private vulnerability reporting.       |

@@ -7,6 +7,78 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-12
+
+### Added
+
+- Maintenance mode with UTC completion estimates, extensions, an optional message, manual refresh, and a configurable automatic refresh countdown.
+- Shared decorative pixel canvases with named artwork and default fallback.
+- JSON and finite-number storage helpers, key removal, and persistent rate limiting.
+- URL protocol validation, compact datetime validation, enum normalization, reduced-motion detection, keyed map conversion, and common string prefix detection.
+- External JSON requests with configurable headers and timeouts.
+- Remote status validation and polling with retry timing, validated cached fallback, and protection against older successful requests overwriting newer results.
+- Server-Sent Events client with named subscriptions, JSON parsing, connection state, event ID inspection, and teardown.
+- Delayed redirects and refreshes with countdowns, cancellation, destination validation, and optional repeated-refresh protection.
+- CRT effects and the theme-aware `--panel-text-rgb` color variable.
+- Built-in `{pixelianName}`, `{pixelianNameLower}`, `{pixelianVersion}`, `{nextYearDate}`, and `{nextYearDateTime}` placeholders.
+- Project-wide placeholders in `data/placeholders.json` and module-specific placeholders in `data/modules.json`.
+- Shared `.sr-only` utility for visually hidden content.
+- Foreground window lookup, taskbar state indicators, and the `theme:panel` selection event.
+- Named SVG icons for headers, taskbar entries, window controls, errors, and social links.
+- Horizontal taskbar navigation, automatic scrolling to activated entries, touch support, and independent close controls.
+- Automatic taskbar grouping for related windows, with window counts, scrollable selection lists, individual activation, and individual and group close controls.
+- **Privacy** footer control on normal and maintenance pages. Opening the dialog focuses the current saving message and clears the highlight for that page. A saved on or off choice keeps the highlight dismissed on later visits.
+- Configurable privacy messages in `data/site.json` through `privacy.savingOn` and `privacy.savingOff`.
+- Shared `.core-highlight` utility for clickable text, with a pulsing pixel to the left of the label and a steady pixel when reduced motion is enabled.
+- Maintenance status checks through `?maintenanceStatus=1`. Open maintenance pages pick up revised estimates and messages while visible and check again when the visitor returns to the tab.
+- HTTP `503` maintenance pages with `Cache-Control: no-store`. With valid site data, the status request returns HTTP `200` with the maintenance settings, including after reopening.
+- Placeholder resolution for fetched or streamed JSON through `resolveDataPlaceholders()`, preserving object keys and the original payload.
+- Window centering through `centerInMain()`, explicit layout saving through `saveLayout()`, and transient windows that skip geometry saving and restoration when marked with `data-transient` before mounting.
+- Shared `.core-button` styling for text actions, including keyboard focus and reduced-motion states.
+- Native `privacyReady` event and `data-privacy-ready` flag after successful normal startup.
+- Shared formatting conventions for single-line class and function declarations, block braces, shell control structures, CSS selectors, and JSON objects and arrays.
+- Bundled image assets `media/images/pixelian.svg` and `media/images/og.png`.
+
+### Changed
+
+- **Breaking:** Require site data schema `3`. Migrate existing configuration and set `schemaVersion` to the integer `3`.
+- **Breaking:** Interpret compact `YYYYMMDDHHmmss` datetimes as UTC. Convert existing local deadlines to UTC using the original time zone's offset on the deadline date.
+- **Breaking:** Reorganize shared utility imports. Move imports from `js/core/sanitize.js` to `js/core/sanitizer.js` and from `js/core/version-registry.js` to `js/core/registry.js`. Update former `js/core/utils.js` imports to their owning modules, including `getCsrfToken()` in `js/core/api.js` and date helpers in `js/core/dates.js`. See [Core API](docs/core-api.md) for the remaining paths.
+- **Breaking:** Rename the taskbar ID from `windowTaskbar` to `taskbar` and add `.taskbar-entry` wrappers. Update custom selectors.
+- **Breaking:** Rename error component classes from `.module-error-*` to `.core-error-*` and standardize error animation names. Update custom styles and animation references.
+- Update Pixelian License to `2.0` to remove frontend-specific terminology and generalize licensing provisions for future architectural expansion.
+- Support compact date and datetime output, local UTC offsets, and prose countdowns.
+- Apply shared URL checks in the HTML sanitizer and recognize `Storage` and `SSEClient` as core primitive identifiers.
+- Escape HTML-sensitive characters in embedded JSON and enable strict typing in `index.php`.
+- Present the taskbar as a floating dock with responsive entry widths, truncated labels, and full-title tooltips.
+- Bring background windows to the foreground when their taskbar entries are selected. Minimize the foreground window when minimization is enabled, and restore minimized or closed persistent windows.
+- Distinguish minimized taskbar entries visually.
+- Keep the mobile taskbar and icon-only theme selector on one row.
+- Use the shared warning icon in error panel headers.
+- Expand the configuration and core API references to cover schema migration, maintenance settings, privacy controls, and shared services.
+- Require opt-in to save themes and window layouts. Store the choice and preferences under the installation ID generated by `setup.sh`. When saving is turned off, remember the off choice and delete that installation's saved themes and window layouts.
+- Skip `media` directory creation in `setup.sh` in favor of bundled image assets.
+
+### Removed
+
+- **Breaking:** Remove the cookie-based XSRF fallback and `getXsrfCookieToken()`. Supply a valid CSRF meta token or an application-specific fallback.
+
+### Fixed
+
+- Compare all three numeric version components in minimum dependency checks. Treat omitted minor and patch components as zero and reject malformed versions, prerelease suffixes, and build metadata.
+- Parse JSON responses with missing or incorrect `Content-Type` headers.
+- Keep request timeouts active during body reads and report a stalled download as `ApiError` status `408`.
+- Preserve JSON objects, arrays, and literal placeholder names during setup.
+- Accept years `0000` through `0099` in supported date formats and reject nonexistent local times supplied to `parseDateTime()`.
+- Handle unreadable or invalid module configuration and select the Card fallback for non-array module lists.
+- Preserve startup and theme switching when browser preferences cannot be read or saved.
+- Split paragraphs consistently across LF, CRLF, and CR line endings.
+- Ignore inherited properties when resolving message templates and substitution variables.
+- Synchronize window activation with keyboard focus and restore focus after closing, minimizing, or destroying the foreground window.
+- Preserve control focus indicators without drawing a full-window dashed outline.
+- Preserve minimized non-persistent taskbar entries, synchronize icons after `Panel.setIcon()`, and prevent overflow beyond the viewport.
+- Scope `Escape` handling to the active error panel so pressing it in another window leaves the panel open.
+
 ## [2.0.0] - 2026-11-18
 
 ### Added
@@ -146,7 +218,9 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Establish `@modified-by` attribution for changes to shipped files.
 - Define `Powered by Antranik.dev` and `Extends Antranik.dev` attribution rules.
 
-[Unreleased]: ../../compare/v2.0.0...HEAD
+[Unreleased]: ../../compare/v3.0.0...HEAD
+
+[3.0.0]: ../../compare/v2.0.0...v3.0.0
 
 [2.0.0]: ../../compare/v1.3.0...v2.0.0
 

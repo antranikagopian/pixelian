@@ -1,71 +1,64 @@
-# Pixelian Guide
+# Pixelian guide
 
-Technical documentation for Pixelian. The [README](README.md) covers the quick start; the references below explain how to configure, extend, and deploy a project.
+Pixelian renders the initial page in `index.php` and starts the browser application through `js/app.js`. For installation and local development, see the [README](README.md).
 
 ## Documentation
 
-| Topic                                                      | Covers                                                             |
-| ---------------------------------------------------------- | ------------------------------------------------------------------ |
-| [Configuration](docs/configuration.md)                     | Site settings, schema, pixel patterns, and module configuration    |
-| [Modules](docs/modules.md)                                 | Creating, enabling, positioning, and removing modules              |
-| [Core API](docs/core-api.md)                               | UI components, services, and utilities                             |
-| [Security & Accessibility](docs/security-accessibility.md) | Safe data handling, backend integration, and accessible interfaces |
-| [Deployment](docs/deployment.md)                           | nginx, production checks, and document-root cleanup                |
+| Topic                                                        | Covers                                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| [Startup](#startup)                                          | Page rendering, schema validation, and module initialization.                     |
+| [Shared interface](#shared-interface)                        | Panels, windows, themes, and the taskbar.                                         |
+| [Maintenance](#maintenance)                                  | Site availability, completion estimates, and refresh behavior.                    |
+| [Configuration](docs/configuration.md)                       | Site data, dates, pixel artwork, placeholders, and startup settings.              |
+| [Modules](docs/modules.md)                                   | Registration, placement, dependencies, and lifecycle.                             |
+| [Core API](docs/core-api.md)                                 | Shared components, services, utilities, and visual states.                        |
+| [Security and accessibility](docs/security-accessibility.md) | Content handling, public data, keyboard focus, announcements, and reduced motion. |
+| [Deployment](docs/deployment.md)                             | PHP-FPM, nginx, caching, and deployment checks.                                   |
+| [Troubleshooting](#troubleshooting)                          | Common startup, maintenance, and configuration problems.                          |
 
-Other references: [LICENSE](LICENSE) - [CHANGELOG](CHANGELOG.md) - [SECURITY](SECURITY.md)
+Other references: [LICENSE](LICENSE) - [CHANGELOG](CHANGELOG.md)
 
-## How Pixelian works
+## Startup
 
-Pixelian has an always-available core and optional modules selected through `data/modules.json`. 
+1. `index.php` reads `data/site.json`, checks whether maintenance is enabled, and prepares the pixel artwork.
+2. For normal startup, PHP reads the active module list from `data/modules.json` and prepares the module assets, embedded JSON, and placeholder maps.
+3. In the browser, `js/app.js` checks `schemaVersion` against `CORE_SITE_DATA_SCHEMA`. The supplied core expects the integer `3`.
+4. Pixelian initializes shared services and enabled modules, then clears the site loader.
 
-Card is the included example module.
+Visitors with JavaScript disabled see the JavaScript-required screen. The error interface displays startup failures and supported navigation errors.
 
-```text
-index.php
-  ├─ reads site and module configuration
-  ├─ normalizes pixel patterns and prepares fallback UI
-  ├─ embeds JSON data, module styles, and preloads
-  └─ renders the page and runs the initial theme/loader script
-       ↓
-js/modules/index.js
-  └─ resolves active module manifests for js/app.js
-       ↓
-js/app.js
-  ├─ registers core and module versions
-  ├─ creates the taskbar and theme selector
-  └─ initApp()
-       ├─ loads site data and validates its schema
-       ├─ binds header and footer content
-       ├─ loads required module data and checks dependencies
-       ├─ runs each module's init(moduleData, mount)
-       └─ reports module results and any initialization errors
-```
+## Shared interface
 
-Module initialization runs in parallel with the site loader animation. With the loader enabled, it disappears after both initialization and animation have settled. A recognized `?error=404`-style URL skips the loader and shows the core error dialog after initialization. If JavaScript is disabled, PHP provides a no-JavaScript fallback; the inline bootstrap also provides an error overlay for application script loading failures.
+| Component | Type | Responsibility |
+| --- | --- | --- |
+| `Panel` | Class | Builds the panel frame, header, icon, and content area. |
+| `Window` | Class | Handles movement, resizing, saved geometry, and actions for one window. |
+| `WINDOW_REGISTRY` | Shared object | Tracks registered windows and identifies the frontmost visible window. |
+| `TaskbarManager` | Class | Manages taskbar entries, window actions, and horizontal scrolling. |
+| `ThemeManager` | Class | Applies site and panel themes and saves them when appearance saving is enabled. |
+| `ThemeSelector` | Class | Provides the taskbar controls for choosing site and panel themes. |
+| `ErrorDialog` | Class | Displays user-facing errors, including navigation errors. |
 
-## Configuration and boundaries
+See [Taskbar](docs/core-api.md#taskbar) for window-button behavior and [Privacy settings](docs/configuration.md#privacy-settings) for appearance saving and dialog messages.
 
-- `data/site.json` uses `schemaVersion: 2` and the `pixelPatterns` object. Define `default`; optional contexts such as `error` can override it. See [Configuration](docs/configuration.md).
-- `data/modules.json` accepts module names or objects with `name`, `target`, and `position`. Defaults are `#module` and `first`. See [Modules](docs/modules.md).
-- Missing module data files produce warnings and can be handled by module fallbacks. Missing JavaScript imports can prevent the application from starting.
-- Pixelian supplies frontend components and an API client, but not authentication, backend API endpoints, or application-specific path routing.
-- Exact options and method signatures are documented in the source JSDoc; [Core API](docs/core-api.md) provides an overview.
+Use components from `js/core/` when implementing shared interface behavior. Keep behavior specific to a module in `js/modules/{name}/`.
+
+## Maintenance
+
+Set `maintenance.enabled` to `true` in `data/site.json` to serve the maintenance page. PHP returns HTTP `503` with `Cache-Control: no-store`. Set `maintenance.setAt` to the original UTC completion estimate. To extend it, keep `setAt` and supply a strictly later `maintenance.modifiedAt`.
+
+Reaching the estimate makes manual refresh available and can start an automatic refresh countdown. **To reopen the site, set `maintenance.enabled` to `false`.** The open page checks for changes every 60 seconds while visible and again when the visitor returns to the tab. After a successful check detects that maintenance has ended, the page reloads.
+
+For date formats, refresh settings, and status responses, see [Maintenance mode](docs/configuration.md#maintenance-mode).
 
 ## Troubleshooting
 
-Check your browser's **Console** and **Network** tabs first. After module initialization settles, Pixelian prints a core version line and a module status table. You can inspect the registry again with:
-
-```js
-window.getLoadedModules({ logToConsole: true });
-```
-
-| Problem                                    | Check                                                                                                        |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Configuration error                        | `schemaVersion: 2` in `data/site.json`; see the migration message and [Configuration](docs/configuration.md) |
-| Module fails to load                       | `data/modules.json`, `js/modules/{name}/manifest.js`, its imports, and declared dependencies                 |
-| Module content or styles are missing       | Required JSON files, `css/{name}.css`, and the configured mount target                                       |
-| Loader stays visible or a fallback appears | Failed application/module script requests and console errors                                                 |
-| Window position is incorrect               | The `panel:{id}:state` entry in `localStorage`                                                               |
-| Navigation errors show a server page       | HTML error routing in the [Deployment](docs/deployment.md) configuration                                     |
-
-For vulnerabilities in Pixelian itself, follow the [SECURITY policy](SECURITY.md) rather than opening a public issue.
+| Symptom                                            | What to check                                                                                                                                                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A configuration error appears at startup           | Set `schemaVersion` in `data/site.json` to the integer `3`. The string `"3"` fails validation. When upgrading, follow the [schema migration instructions](docs/configuration.md#schema-migration). |
+| The JavaScript-required screen appears             | Enable JavaScript in the browser. If startup still fails, check that the browser can load `js/app.js` and its imports.                                                                             |
+| Maintenance continues after the countdown          | Set `maintenance.enabled` to `false` when the work is complete. The deadline controls refresh availability.                                                                                        |
+| A maintenance extension is ignored                 | Verify that `maintenance.setAt` is valid and `maintenance.modifiedAt` is a strictly later UTC value.                                                                                               |
+| A generic error page replaces the maintenance page | Configure nginx and any upstream cache to preserve the PHP response body for HTTP `503`.                                                                                                           |
+| A module fails to initialize                       | Check its registration in `data/modules.json`, its manifest and dependencies, and whether its required data and mount target are available.                                                        |
+| Pixel artwork has the wrong shape                  | Check the pattern length and its optional `cols` override. See [Pixel patterns](docs/configuration.md#pixel-patterns).                                                                             |

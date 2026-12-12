@@ -1,9 +1,49 @@
 /**
- * Intentionally empty. Global design tokens and layout styles live in
- * the inline <style> block of index.php (prefixed --site-*). Add
- * custom site-wide overrides here when needed.
+ * Shared site layout, typography, themes, and components.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
  * @author Antranik Agopian <hello@antranik.dev>
  */
+
+/* HIGHLIGHT */
+
+.core-highlight:not([hidden])
+{
+    display: inline-flex;
+    align-items: center;
+    column-gap: 0.5em;
+}
+
+.core-highlight::before
+{
+    content: '';
+    flex: none;
+    inline-size: 0.7em;
+    block-size: 0.7em;
+    margin-bottom: 0.2em;
+    background-color: var(--site-accent);
+}
+
+@keyframes core-highlight-pulse
+{
+    0%, 100%
+    {
+        background-color: var(--site-accent);
+        box-shadow: 0 0 5px var(--site-accent);
+    }
+
+    50%
+    {
+        background-color: var(--site-text);
+        box-shadow: 0 0 0 transparent;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference)
+{
+    .core-highlight::before
+    {
+        animation: core-highlight-pulse 2.4s ease-in-out infinite;
+    }
+}

@@ -1,91 +1,84 @@
 # Modules
 
-[..GUIDE](../GUIDE.md)
+[Back to GUIDE](../GUIDE.md)
 
-Modules add project-specific functionality without changing the core. Pixelian includes Card, a headerless panel driven by `data/card.json`.
+Pixelian loads the modules listed in `data/modules.json`. The loader imports each manifest, reads its declared data files, checks compatibility, and calls its initializer. Each module validates its data, mounts its interface, and releases the resources it creates.
 
-## Enable a module
+## Documentation
 
-Edit `data/modules.json` to enable modules and configure where they appear:
+| Topic                                                   | Covers                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------ |
+| [Registration](#registration)                           | Module names, mount targets, placement, and fallback behavior.           |
+| [File structure](#file-structure)                       | Module code, stylesheets, and data files.                                |
+| [Manifest and requirements](#manifest-and-requirements) | Entry points, version requirements, core capabilities, and peer modules. |
+| [Lifecycle](#lifecycle)                                 | Loading data, initializing modules, and cleaning up.                     |
+
+Other references: [Configuration](configuration.md) - [Core API](core-api.md)
+
+## Registration
+
+Add a module to the `modules` array in `data/modules.json`. This example places the included Card module first inside `#module`:
 
 ```json
 {
-    "modules": [
-        { "name": "card", "target": "#module" },
-        { "name": "news", "target": "#module", "position": "last" }
-    ] 
+    "modules": 
+    [
+        {
+            "name": "card", 
+            "target": "#module", 
+            "position": "first" 
+        }
+    ]
 }
 ```
 
-- `name` - Module name, corresponding to its directory under `js/modules/`.
-- `target` - CSS selector of the HTML element where the module mounts. For example, `#module` refers to `id="module"` in `index.php`.
-- `position` - Placement within the target element: `"first"` or `"last"`.
+A string entry such as `"card"` uses the module's own mount defaults. An object entry accepts these properties:
 
-Both `target` and `position` are optional, defaulting to `"#module"` and `"first"`, respectively. Modules can also be listed as strings, such as `"card"`, to use these defaults.
+| Property       | Type   | Behavior                                                                                                             |
+| -------------- | ------ | -------------------------------------------------------------------------------------------------------------------- |
+| `name`         | String | Required. Identifies the directory `js/modules/{name}/`.                                                             |
+| `target`       | String | Optional CSS selector for the mount container. Card defaults to `"#module"`.                                         |
+| `position`     | String | Optional placement within the container. Accepts `"first"` or `"last"`. Card defaults to `"first"`.                  |
+| `placeholders` | Object | Optional substitutions for this module's embedded JSON. See [JSON placeholders](configuration.md#json-placeholders). |
 
-The `"news"` module is an example and must be implemented before use. Set `"modules": []` to disable all optional modules.
+Use unique module names containing lowercase letters, digits, underscores, or hyphens. The names `site`, `modules`, and `placeholders` are reserved for core configuration.
+
+If registration data is unavailable or `modules` is missing, `null`, or not an array, the loader falls back to Card. To disable all optional modules, use `{ "modules": [] }`.
 
 ## File structure
 
-```text
-js/modules/
-  index.js             # Module loader
-  news/
-    config.js          # Version and requirements
-    manifest.js        # Module definition
-    main.js            # Implementation
-    icons.js           # Optional module icons
-css/news.css           # Optional styles
-data/news.json          # Optional content
-```
+| Path                            | Responsibility                                               |
+| ------------------------------- | ------------------------------------------------------------ |
+| `js/modules/{name}/config.js`   | Declares the module version, requirements, and dependencies. |
+| `js/modules/{name}/manifest.js` | Exports the descriptor consumed by the loader.               |
+| `js/modules/{name}/main.js`     | Provides the public initializer and module behavior.         |
+| `css/{name}.css`                | Contains optional module styles.                             |
+| `data/{name}.json`              | Contains optional module configuration.                      |
+| `data/{name}/`                  | Holds additional module data files.                          |
 
-Each active module needs a `manifest.js` exporting `name`, `config`, and `init`. Its `config.js` declares `VERSION` and, when needed, `REQUIRES_CORE`, `REQUIRES_PRIMITIVES`, `REQUIRES_DATA`, and `DEPENDENCIES`.
+Keep reusable, module-independent helpers in `js/core/`. Prefix module CSS classes with `module-{name}-`, as in `.module-card-example`, and use the same prefix for animation names.
 
-## Create a module
+## Manifest and requirements
 
-1. Create `js/modules/news/config.js` with the module version and any requirements.
-2. Implement and export `initNews()` from `js/modules/news/main.js`.
-3. Add `js/modules/news/manifest.js` to connect the module to the loader.
-4. Add optional data, CSS, and icon files.
-5. Enable the module in `data/modules.json`.
+The default export from `manifest.js` provides `name`, `config`, and `init`. The loader calls `init(moduleData, mount)` with parsed data keyed by its declared URL and the registration's `target` and `position`. Name the module's public initializer `init` followed by the module name in PascalCase, for example `initCard()`.
 
-Example `manifest.js`:
+| Export from `config.js` | Purpose                                                               |
+| ----------------------- | --------------------------------------------------------------------- |
+| `VERSION`               | Module version used for compatibility checks.                         |
+| `REQUIRES_CORE`         | Minimum supported Pixelian core version.                              |
+| `REQUIRES_PRIMITIVES`   | Case-sensitive identifiers for required core capabilities.            |
+| `REQUIRES_DATA`         | JSON URLs to load before calling the initializer.                     |
+| `DEPENDENCIES`          | Object mapping peer module names to their minimum supported versions. |
 
-```js
-import * as config from './config.js';
-import { initNews } from './main.js';
+Use the registered capability name in `REQUIRES_PRIMITIVES`. For example, `Events` identifies the capability that exports the `EVENTS` event bus. `Sanitize` identifies the capability provided by `sanitizer.js`.
 
-export default {
-    name: 'news',
-    config,
-    init: async (moduleData, mount = {}) => {
-        await initNews({
-            target: mount.target || '#module',
-            position: mount.position || 'first',
-            data: moduleData?.['/data/news.json']
-        });
-    }
-};
-```
+Register required peer modules in `data/modules.json`. A successful dependency check confirms that a compatible version is registered. Initializers run concurrently, so a module that needs a peer's rendered interface must use that peer's documented lifecycle to determine when it is ready.
 
-This is a manifest example, not a complete module. Implement `initNews()` and its configuration separately.
+## Lifecycle
 
-## How modules load
+1. `index.php` prepares available assets, embedded JSON, and placeholder maps for enabled modules.
+2. `js/modules/index.js` reads the registration list and imports each module's `manifest.js`. If an import fails, the loader logs a warning and skips that module.
+3. For each imported module, `js/app.js` reads the URLs in `REQUIRES_DATA`. It checks embedded JSON first and falls back to an HTTP request. If a file is unavailable, the loader logs a warning and omits that URL from `moduleData`.
+4. The loader checks the module's core, primitive, and peer requirements before calling `init(moduleData, mount)`. The initializer validates the data it received, applies defaults, and mounts the interface.
 
-`js/modules/index.js` resolves the enabled manifests. `app.js` registers module versions, loads declared data, checks requirements, and calls `init(moduleData, mount)` for each module. Initialization runs in parallel, and the console reports the results.
-
-`index.php` automatically embeds available module data, includes `css/{name}.css` when present, and preloads available manifest and main files. Modules can load additional styles with `loadCSS()`.
-
-Missing JSON data produces a warning rather than automatically failing initialization; modules should handle absent data. Missing or broken JavaScript imports can prevent startup, while unmet requirements can fail individual modules.
-
-## Disable or remove a module
-
-Remove its entry from `data/modules.json`. 
-
-To disable every module:
-
-```json
-{ "modules": [] }
-```
-
-The core remains available without optional modules. See [Core API](core-api.md) for reusable components and [Configuration](configuration.md) for project settings.
+When destroying a module instance, release its listeners, timers, connections, child windows, and DOM elements. To disable a module on the next page load, remove its registration from `data/modules.json`. Check other modules' `DEPENDENCIES` before removing its files.
