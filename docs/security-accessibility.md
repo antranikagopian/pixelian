@@ -1,54 +1,64 @@
-# Security & Accessibility
+# Security and accessibility
 
-[..GUIDE](../GUIDE.md)
+[Back to GUIDE](../GUIDE.md)
 
-Pixelian provides frontend safeguards and accessibility foundations. Each project remains responsible for its backend, content, and user interactions. For reporting vulnerabilities in Pixelian itself, see the [SECURITY policy](../SECURITY.md).
+Pixelian provides shared helpers for rendering content, validating URLs, and managing keyboard focus. Applications control access to their endpoints and define how their modules handle content and interactions.
 
-## Safe content handling
+## Documentation
 
-- Use `textContent` for plain text.
-- Run untrusted HTML through `sanitizeHTML()` before inserting it with `innerHTML`.
-- Validate input on the backend. Browser-side sanitization is defense in depth, not a replacement.
-- Validate link and redirect URLs separately; HTML sanitization does not protect direct `href` assignments.
-- Use only trusted content for the HTML-capable `copyright` and `attribution` fields in `data/site.json`.
+| Topic                                                 | Covers                                                                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------------- |
+| [Content and URLs](#content-and-urls)                 | Plain text, formatted HTML, placeholders, and link destinations.          |
+| [Requests and public data](#requests-and-public-data) | CSRF tokens, event streams, browser storage, and maintenance responses.   |
+| [Keyboard and focus](#keyboard-and-focus)             | Native controls, window activation, and focus restoration.                |
+| [Status and motion](#status-and-motion)               | Status announcements, countdowns, decorative artwork, and reduced motion. |
 
-## API and CSRF
+Other references: [Core API](core-api.md) - [Security policy](../SECURITY.md)
 
-Use `js/core/api.js` for API requests. It uses same-origin credentials and sends CSRF headers when a token is available from the `csrf-token` meta tag or `XSRF-TOKEN` cookie.
+## Content and URLs
 
-The backend must issue and validate CSRF tokens for state-changing requests, enforce authentication and authorization when needed, and return appropriate HTTP statuses. Pixelian does not include an authentication system or backend API endpoints.
+Choose the rendering method according to where the value will appear.
 
-## Error handling
+| Input                           | Handling                                                                                                                                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plain text                      | Assign the value through `textContent`.                                                                                                                                                     |
+| Formatted HTML                  | Apply `sanitizeHTML()` with the appropriate rules before inserting the result as HTML.                                                                                                      |
+| Text in constructed HTML        | Use `escapeHTML()` for text content and `escapeAttr()` for a value inside a quoted attribute. Validate the destination separately for URL attributes.                                       |
+| Links, resources, and redirects | Use `isSafeUrl()` to check the protocol. Its defaults allow HTTP and HTTPS, including URLs on other origins. Check the resolved origin separately when a destination must stay on the site. |
+| Footer HTML                     | Supply trusted content for `copyright` and `attribution` in `data/site.json`. Both fields accept HTML.                                                                                      |
+| JSON placeholders               | Validate the resolved value for its intended use. For example, check a resolved link with `isSafeUrl()` before assigning it to `href`.                                                      |
 
-| Request type    | Behavior                                                                           |
-| --------------- | ---------------------------------------------------------------------------------- |
-| HTML navigation | nginx can redirect an error to `/?error=<code>` for display in `ErrorDialog`.      |
-| API request     | Return the actual HTTP status and response; the calling module handles `ApiError`. |
+## Requests and public data
 
-Do not redirect API failures into the HTML error route. See [Deployment](deployment.md).
+The same-origin API client reads `meta[name="csrf-token"]` and sends a nonempty value in the `X-CSRF-TOKEN` header. The supplied `index.php` leaves the token empty. Applications that use this mechanism must supply the token and validate it on the server. The backend also authenticates the caller and checks permission for the requested operation.
 
-## Accessibility
+`fetchExternalJSON()` sends neither the CSRF header nor `X-Requested-With` automatically. `SSEClient` defaults to `withCredentials: true`. Configure each stream endpoint for its intended origins and callers, and disconnect the client when its owning component is destroyed.
 
-Pixelian includes visible focus styles, reduced-motion support, accessible labels and ARIA states, focus movement into error dialogs, and a no-JavaScript fallback. These provide a foundation for WCAG 2.2 Level AA work, not a conformance claim.
+Validate data read from browser storage. A cached payload can be edited or out of date. When freshness affects an action, compare its numeric `cachedAt` timestamp with the permitted age before proceeding.
 
-Check every custom module for:
+Anything delivered to the browser is visible to the visitor, including embedded JSON, placeholder maps, and maintenance messages. Keep credentials and private configuration on the server. During maintenance, inspect both public responses:
 
-- Keyboard access and visible focus.
-- Accessible names for controls and appropriate treatment of decorative icons.
-- Correct focus behavior in dialogs.
-- Meaningful headings, alternative text, form labels, and error messages.
-- Adequate contrast and support for `prefers-reduced-motion`.
-- Appropriate announcements for dynamic content.
+| Response                                | Visible data                                                                                                                              |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Status JSON from `?maintenanceStatus=1` | With valid site configuration, returns `enabled`, `setAt`, `modifiedAt`, `message`, and `refresh`.                                        |
+| Maintenance HTML                        | Includes rendered page content and the module registration list in `data-modules`. PHP skips individual module assets during maintenance. |
 
-Test with a keyboard, a screen reader, and accessibility tools. Automated checks alone are not sufficient.
+## Keyboard and focus
 
-## Browser storage
+Use native buttons for actions and links for navigation. Give each icon-only control an accessible name that describes its action. Preserve a visible focus indicator when customizing controls.
 
-Theme preferences and window geometry use `localStorage`. Do not store secrets or sensitive application data there.
+Keyboard focus activates the corresponding window. When the foreground window closes or is minimized, focus moves to another visible window when one is available.
 
-To reset one window's saved geometry, replace `YOUR_ID` with its window ID:
+Opening **Privacy** moves focus to `#privacyHelp`. Activating the footer button again focuses the message in the existing dialog. Pressing `Tab` from the message moves to the first action button. Closing the dialog returns focus to **Privacy**.
 
-```js
-localStorage.removeItem('panel:YOUR_ID:state');
-location.reload();
-```
+Keep taskbar activation and close controls independently focusable and operable so visitors can choose either action from the keyboard.
+
+## Status and motion
+
+Describe each state in visible text so its meaning remains clear without color or animation. Mark decorative pixel canvases and icons with `aria-hidden="true"` when nearby text already conveys their meaning. Use `.sr-only` for labels that should remain available to screen readers.
+
+Announce meaningful state changes separately from ticking counters. On the maintenance page, `#maintenanceStatus` uses `role="status"`. The countdown uses `role="timer"` with `aria-live="off"` so each second can update visually without triggering a live announcement.
+
+Respect `prefers-reduced-motion` in styles and use `prefersReducedMotion()` for timed JavaScript effects. When skipping an animation, apply its final state so the artwork, status text, and controls remain usable.
+
+When reduced motion is enabled, `.core-highlight` displays a steady pixel. The Privacy footer button retains its keyboard focus outline and label underline.

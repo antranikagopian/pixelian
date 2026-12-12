@@ -1,27 +1,5 @@
 /**
- * Theme state and selector widget. ThemeManager applies site and panel
- * theme classes, persists to localStorage, and exposes static getters
- * for any module that needs to read the current theme. ThemeSelector
- * builds the dropdown widget and mounts it into a target container.
- *
- * Two themes exist:
- *   - Site theme  (.site-dark / .site-light on <body>)
- *   - Panel theme (.panel-dark / .panel-light on #module)
- *
- * Both persist to localStorage under keys "siteTheme" and "panelTheme".
- *
- * Dropdown portal:
- *   The trigger button lives inside the taskbar, which sits behind all
- *   draggable windows (z-index 100 vs 2000+). To make the dropdown
- *   appear above every panel, ThemeSelector moves .theme-options to
- *   <body> with position: fixed and z-index 5000 while open, and
- *   restores it into the theme selector after a 200ms delay (matching
- *   --site-transition-base) so the close animation finishes first.
- *
- * ESC handling:
- *   Document-level, bubble phase. Fires after ErrorDialog's capture-
- *   phase handler, so an open error dialog always closes before the
- *   theme dropdown.
+ * Site and panel theme management, persistence, and selection.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
@@ -31,14 +9,54 @@
 /* IMPORTS */
 
 import { ICON_PALETTE, ICON_SUN, ICON_MOON } from './icons.js';
+import { EVENTS } from './events.js';
+import { canSaveAppearance, siteStorageKey } from './storage.js';
+
+/* HELPERS */
+
+/**
+ * Saved theme when appearance saving is enabled.
+ *
+ * @param {string} key - Theme storage key.
+ * @returns {string|null} Saved theme or null.
+ */
+function readTheme(key)
+{
+    if (!canSaveAppearance()) return null;
+
+    try
+    {
+        return localStorage.getItem(siteStorageKey(key));
+    }
+    catch
+    {
+        return null;
+    }
+}
+
+/**
+ * Theme persistence when appearance saving is enabled.
+ *
+ * @param {string} key - Theme storage key.
+ * @param {string} value - Theme value.
+ */
+function writeTheme(key, value)
+{
+    if (!canSaveAppearance()) return;
+
+    try
+    {
+        localStorage.setItem(siteStorageKey(key), value);
+    }
+    catch {}
+}
 
 /* PUBLIC API */
 
-export class ThemeManager {
-    /**
-     * Instantiate a manager bound to the current document state.
-     */
-    constructor() {
+export class ThemeManager
+{
+    constructor()
+    {
         this.body = document.body;
         this.moduleContainer = document.getElementById('module');
         this.siteOptions = document.querySelectorAll('[data-theme^="site-"]');
@@ -47,130 +65,179 @@ export class ThemeManager {
     }
 
     /**
-     * Read the currently applied site theme without instantiating a manager.
+     * Current site theme. No manager instance is required.
+     * 
      * @returns {'dark'|'light'}
      */
-    static getCurrentSite() {
+    static getCurrentSite()
+    {
         return document.body.classList.contains('site-light') ? 'light' : 'dark';
     }
 
     /**
-     * Read the currently applied panel theme without instantiating a manager.
+     * Current panel theme. No manager instance is required.
+     * 
      * @returns {'dark'|'light'}
      */
-    static getCurrentPanel() {
+    static getCurrentPanel()
+    {
         const mod = document.getElementById('module');
         return mod?.classList.contains('panel-light') ? 'light' : 'dark';
     }
 
     /**
-     * Initialize from the current DOM state. The inline script already
-     * applied the correct site class, so this syncs localStorage and
-     * updates the widget UI. Panel theme is restored from localStorage.
+     * Saved appearance.
+     * 
+     * @returns {void}
      */
-    _init() {
+    static saveAppearance()
+    {
+        writeTheme('siteTheme', ThemeManager.getCurrentSite());
+
+        if (document.getElementById('module'))
+        {
+            writeTheme('panelTheme', ThemeManager.getCurrentPanel());
+        }
+    }
+
+    /**
+     * Initial theme from the DOM. The inline script already applied the 
+     * correct site class, so this syncs localStorage and updates the widget UI. 
+     * Panel theme is restored from localStorage.
+     */
+    _init()
+    {
         const currentSite = ThemeManager.getCurrentSite();
-        localStorage.setItem('siteTheme', currentSite);
+        writeTheme('siteTheme', currentSite);
         this._updateSiteUI(currentSite);
-        const savedPanel = localStorage.getItem('panelTheme') || 'dark';
+
+        const savedPanel = readTheme('panelTheme') || 'dark';
         this._applyPanelTheme(savedPanel);
     }
 
-    /** Update the site theme buttons to reflect the active theme. */
-    _updateSiteUI(theme) {
-        this.siteOptions.forEach(btn => {
+    /** 
+     * Active site theme buttons.
+     */
+    _updateSiteUI(theme)
+    {
+        this.siteOptions.forEach(btn =>
+        {
             const isActive = btn.dataset.theme === `site-${theme}`;
             btn.setAttribute('aria-selected', isActive);
             btn.classList.toggle('selected', isActive);
         });
     }
 
-    /** Apply a new site theme (triggered by user selection). */
-    _applySiteTheme(theme) {
+    /** 
+     * Site theme selection.
+     */
+    _applySiteTheme(theme)
+    {
         this.body.classList.remove('site-dark', 'site-light');
         this.body.classList.add(theme === 'light' ? 'site-light' : 'site-dark');
-        localStorage.setItem('siteTheme', theme);
+        writeTheme('siteTheme', theme);
         this._updateSiteUI(theme);
     }
 
-    /** Apply a new panel theme (triggered by user selection). */
-    _applyPanelTheme(theme) {
-        if (this.moduleContainer) {
+    /** 
+     * Panel theme selection.
+     */
+    _applyPanelTheme(theme)
+    {
+        if (this.moduleContainer)
+        {
             this.moduleContainer.classList.remove('panel-dark', 'panel-light');
             this.moduleContainer.classList.add(theme === 'light' ? 'panel-light' : 'panel-dark');
         }
-        localStorage.setItem('panelTheme', theme);
-        this.panelOptions.forEach(btn => {
+        writeTheme('panelTheme', theme);
+        this.panelOptions.forEach(btn =>
+        {
             const isActive = btn.dataset.theme === `panel-${theme}`;
             btn.setAttribute('aria-selected', isActive);
             btn.classList.toggle('selected', isActive);
         });
     }
 
-    /** Handle a theme selection from the dropdown. */
-    handleSelection(datasetTheme) {
-        if (datasetTheme.startsWith('site-')) {
+    /**
+     * Theme selection and module notifications.
+     * Notify modules after an explicit panel theme selection,
+     * even when the selected theme is already active.
+     *
+     * @param {string} datasetTheme - Selected theme identifier.
+     * @returns {void}
+     */
+    handleSelection(datasetTheme)
+    {
+        if (datasetTheme.startsWith('site-'))
+        {
             this._applySiteTheme(datasetTheme.replace('site-', ''));
-        } else if (datasetTheme.startsWith('panel-')) {
-            this._applyPanelTheme(datasetTheme.replace('panel-', ''));
+        }
+        else if (datasetTheme.startsWith('panel-'))
+        {
+            const theme = datasetTheme.replace('panel-', '');
+
+            this._applyPanelTheme(theme);
+            EVENTS.emit('theme:panel', { theme });
         }
     }
 }
 
 /**
- * ThemeSelector creates the theme-switching widget and inserts it into
- * a configurable container. The dropdown auto-adapts its position:
+ * ThemeSelector creates the theme-switching widget and inserts it
+ * into a configurable container. The dropdown auto-adapts its position:
  * vertical opens upward when space below is insufficient, horizontal
  * stays within the viewport.
  */
-export class ThemeSelector {
+export class ThemeSelector
+{
     /**
      * @param {Object} [options]
-     * @param {string|HTMLElement} [options.target='header'] CSS selector
+     * @param {string|HTMLElement} [options.target='header'] CSS selector 
      *   or element to mount into.
      * @param {'first'|'last'} [options.position='first'] Insert as first
      *   or last child of the target.
      */
-    constructor({ target = 'header', position = 'first' } = {}) {
+    constructor({ target = 'header', position = 'first' } = {})
+    {
         this.container = null;
         this.trigger = null;
         this.optionsPanel = null;
         this.manager = null;
         this._isOpen = false;
 
-        /* Portal state. Populated while the dropdown is open. */
+        // Portal state. Populated while the dropdown is open.
         this._portalParent = null;
         this._portalNext = null;
 
-        /* Restore timer handle. Set by _close(), cancelled by _open().
-           Without this, a fast close then open leaves the pending
-           setTimeout to yank the panel out of <body> mid-open, which
-           breaks the portal positioning and lands the dropdown in the
-           wrong place. */
+        // Restore timer handle. Set by _close(), cancelled by _open().
         this._restoreTimer = null;
 
-        /* Document-level listener references. Stored so destroy() can
-           remove them via removeEventListener. */
+        // Document-level listener references.
         this._onOutsideClick = null;
         this._onEsc = null;
 
         const targetElement = typeof target === 'string'
             ? document.querySelector(target)
             : target;
-        if (!targetElement) {
+        if (!targetElement)
+        {
             console.warn(`ThemeSelector: target "${target}" not found. Widget will not be created.`);
             return;
         }
 
-        if (getComputedStyle(targetElement).position === 'static') {
+        if (getComputedStyle(targetElement).position === 'static')
+        {
             targetElement.style.position = 'relative';
         }
 
         let widgetClass = '';
         const isInsideFooter = targetElement.closest('footer') !== null;
-        if (isInsideFooter) {
+        if (isInsideFooter)
+        {
             widgetClass = 'theme-footer';
-        } else if (targetElement.tagName !== 'HEADER') {
+        }
+        else if (targetElement.tagName !== 'HEADER')
+        {
             widgetClass = 'theme-inline';
         }
 
@@ -184,15 +251,24 @@ export class ThemeSelector {
         this._init();
     }
 
-    /** @returns {HTMLElement} Root widget element (#themeSelector). */
-    get element() { return this.container; }
+    /** 
+     * @returns {HTMLElement} Root widget element (#themeSelector).
+     */
+    get element()
+    {
+        return this.container;
+    }
 
-    /** Returns the HTML string for the theme selector widget. */
-    _buildHTML(extraClass = '') {
+    /** 
+     * Theme selector markup. 
+     */
+    _buildHTML(extraClass = '')
+    {
         return `
         <div id="themeSelector" class="${extraClass}">
-            <button id="themeTrigger" class="theme-trigger-btn" aria-haspopup="listbox" aria-expanded="false">
-                <i aria-hidden="true">${ICON_PALETTE}</i> Theme
+            <button id="themeTrigger" class="theme-trigger-btn" aria-label="Theme" title="Theme" aria-haspopup="listbox" aria-expanded="false">
+                <i aria-hidden="true">${ICON_PALETTE}</i>
+                <span class="theme-trigger-label">Theme</span>
             </button>
             <div id="themeOptions" class="theme-options" role="listbox" aria-label="Theme options">
                 <div class="theme-group">
@@ -217,27 +293,36 @@ export class ThemeSelector {
         </div>`;
     }
 
-    /** Attach event listeners for the dropdown behavior. */
-    _init() {
+    /** 
+     * Dropdown event listeners. 
+     */
+    _init()
+    {
         if (!this.trigger || !this.optionsPanel) return;
 
-        this.trigger.addEventListener('click', (e) => {
+        this.trigger.addEventListener('click', (e) =>
+        {
             e.stopPropagation();
             this._toggle();
         });
 
-        this.optionsPanel.addEventListener('click', (e) => {
+        this.optionsPanel.addEventListener('click', (e) =>
+        {
             const option = e.target.closest('.theme-option');
-            if (option) {
+            if (option)
+            {
                 this.manager.handleSelection(option.dataset.theme);
                 this._close();
             }
         });
 
-        /* Click outside closes. Uses composedPath so the check works
-           even though .theme-options may be portaled to <body>. Stored
-           as an instance property so destroy() can remove it. */
-        this._onOutsideClick = (e) => {
+        /** 
+         * Click outside closes. Uses composedPath so the check works even though 
+         * .theme-options may be portaled to <body>. Stored as an instance property 
+         * so destroy() can remove it. 
+         */
+        this._onOutsideClick = (e) =>
+        {
             if (!this._isOpen) return;
             const path = e.composedPath ? e.composedPath() : [];
             if (path.includes(this.container) || path.includes(this.optionsPanel)) return;
@@ -245,29 +330,36 @@ export class ThemeSelector {
         };
         document.addEventListener('click', this._onOutsideClick);
 
-        /* Arrow navigation between options. Only fires when focus is
-           inside the panel. */
-        this.optionsPanel.addEventListener('keydown', (e) => {
+        /** 
+         * Arrow navigation between options. Only fires when focus is inside the panel. 
+         */
+        this.optionsPanel.addEventListener('keydown', (e) =>
+        {
             const items = Array.from(this.optionsPanel.querySelectorAll('.theme-option'));
             const current = document.activeElement;
             const index = items.indexOf(current);
 
-            if (e.key === 'ArrowDown') {
+            if (e.key === 'ArrowDown')
+            {
                 e.preventDefault();
                 const next = items[index + 1] || items[0];
                 next.focus();
-            } else if (e.key === 'ArrowUp') {
+            }
+            else if (e.key === 'ArrowUp')
+            {
                 e.preventDefault();
                 const prev = items[index - 1] || items[items.length - 1];
                 prev.focus();
             }
         });
 
-        /* ESC. Document-level, bubble phase. Fires after ErrorDialog's
-           capture-phase handler, so an open error dialog always closes
-           first. Stored as an instance property so destroy() can
-           remove it. */
-        this._onEsc = (e) => {
+        /** 
+         * ESC. Document-level, bubble phase. Fires after ErrorDialog's 
+         * capture-phase handler, so an open error dialog always closes 
+         * first. Stored as an instance property so destroy() can remove it. 
+         */
+        this._onEsc = (e) =>
+        {
             if (e.defaultPrevented) return;
             if (e.key !== 'Escape') return;
             if (!this._isOpen) return;
@@ -278,24 +370,32 @@ export class ThemeSelector {
         document.addEventListener('keydown', this._onEsc);
     }
 
-    /** Toggle between open and closed states. */
-    _toggle() { this._isOpen ? this._close() : this._open(); }
+    /**
+     * Dropdown visibility.
+     */
+    _toggle()
+    {
+        this._isOpen ? this._close() : this._open();
+    }
 
     /**
-     * Open the options panel. Reparents .theme-options to <body> with
+     * Open dropdown and portal placement. Reparents .theme-options to <body> with
      * fixed positioning so it escapes the taskbar's stacking context
      * and sits above all panels (z-index 5000).
      */
-    _open() {
+    _open()
+    {
         const panel = this.optionsPanel;
         if (!panel) return;
 
-        if (this._restoreTimer) {
+        if (this._restoreTimer)
+        {
             clearTimeout(this._restoreTimer);
             this._restoreTimer = null;
         }
 
-        if (panel.parentNode !== document.body) {
+        if (panel.parentNode !== document.body)
+        {
             this._portalParent = panel.parentNode;
             this._portalNext = panel.nextSibling;
             document.body.appendChild(panel);
@@ -313,8 +413,8 @@ export class ThemeSelector {
         panel.style.visibility = '';
         panel.style.opacity = '';
 
-        panel.classList.add('open');
-        this.trigger.classList.add('active');
+        panel.classList.add('is-open');
+        this.trigger.classList.add('is-active');
         this.trigger.setAttribute('aria-expanded', 'true');
         this._isOpen = true;
 
@@ -323,29 +423,33 @@ export class ThemeSelector {
     }
 
     /**
-     * Close the options panel. After the closing transition, restores
+     * Closed dropdown and portal restoration. After the closing transition, restores
      * .theme-options to its original DOM position inside the theme
      * selector so the widget stays self-contained when idle.
      */
-    _close() {
+    _close()
+    {
         const panel = this.optionsPanel;
         if (!panel) return;
 
-        panel.classList.remove('open');
-        this.trigger.classList.remove('active');
+        panel.classList.remove('is-open');
+        this.trigger.classList.remove('is-active');
         this.trigger.setAttribute('aria-expanded', 'false');
         this._isOpen = false;
 
-        if (this._portalParent) {
+        if (this._portalParent)
+        {
             const panelRef = panel;
-            this._restoreTimer = setTimeout(() => {
+            this._restoreTimer = setTimeout(() =>
+            {
                 this._restoreTimer = null;
                 const parent = this._portalParent;
                 const next = this._portalNext;
                 this._portalParent = null;
                 this._portalNext = null;
 
-                if (panelRef.parentNode === document.body) {
+                if (panelRef.parentNode === document.body)
+                {
                     parent.insertBefore(panelRef, next);
 
                     panelRef.classList.remove('drop-up', 'drop-down');
@@ -366,9 +470,10 @@ export class ThemeSelector {
     }
 
     /**
-     * Position the portal dropdown in viewport coordinates.
+     * Viewport-relative dropdown position
      */
-    _positionDropdown() {
+    _positionDropdown()
+    {
         const panel = this.optionsPanel;
         const trigger = this.trigger;
         const triggerRect = trigger.getBoundingClientRect();
@@ -389,13 +494,20 @@ export class ThemeSelector {
         const spaceLeft = triggerRect.left;
         const spaceRight = vw - triggerRect.right;
 
-        if (spaceLeft >= panelWidth / 2 && spaceRight >= panelWidth / 2) {
+        if (spaceLeft >= panelWidth / 2 && spaceRight >= panelWidth / 2)
+        {
             left = triggerRect.left + (triggerRect.width / 2) - (panelWidth / 2);
-        } else if (spaceRight >= panelWidth) {
+        }
+        else if (spaceRight >= panelWidth)
+        {
             left = triggerRect.left;
-        } else if (spaceLeft >= panelWidth) {
+        }
+        else if (spaceLeft >= panelWidth)
+        {
             left = triggerRect.right - panelWidth;
-        } else {
+        }
+        else
+        {
             left = vw - panelWidth;
         }
         left = Math.max(8, Math.min(left, vw - panelWidth - 8));
@@ -403,38 +515,47 @@ export class ThemeSelector {
         panel.style.left = left + 'px';
         panel.style.right = 'auto';
 
-        if (vertical === 'down') {
+        if (vertical === 'down')
+        {
             panel.style.top = (triggerRect.bottom + 8) + 'px';
-        } else {
+        }
+        else
+        {
             panel.style.top = Math.max(8, triggerRect.top - panelHeight - 8) + 'px';
         }
         panel.style.bottom = 'auto';
     }
 
     /**
-     * Tear down the widget. Removes the element from the DOM and
-     * detaches the two document-level listeners that were attached in
-     * _init().
+     * Theme widget teardown.
      */
-    destroy() {
-        if (this._restoreTimer) {
+    destroy()
+    {
+        if (this._restoreTimer)
+        {
             clearTimeout(this._restoreTimer);
             this._restoreTimer = null;
         }
-        if (this.optionsPanel && this.optionsPanel.parentNode === document.body) {
-            if (this._portalParent) {
+        if (this.optionsPanel && this.optionsPanel.parentNode === document.body)
+        {
+            if (this._portalParent)
+            {
                 this._portalParent.insertBefore(this.optionsPanel, this._portalNext);
-            } else {
+            }
+            else
+            {
                 this.optionsPanel.remove();
             }
             this._portalParent = null;
             this._portalNext = null;
         }
-        if (this._onOutsideClick) {
+        if (this._onOutsideClick)
+        {
             document.removeEventListener('click', this._onOutsideClick);
             this._onOutsideClick = null;
         }
-        if (this._onEsc) {
+        if (this._onEsc)
+        {
             document.removeEventListener('keydown', this._onEsc);
             this._onEsc = null;
         }

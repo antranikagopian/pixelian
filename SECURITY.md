@@ -1,45 +1,32 @@
-# Security Policy
+# Security policy
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-If you discover a security vulnerability in Pixelian, email [hello@antranik.dev](mailto:hello@antranik.dev) with the subject "Pixelian Security".
+Report suspected vulnerabilities privately before public disclosure. Use the subject `Pixelian Security` and send your report to [hello@antranik.dev](mailto:hello@antranik.dev).
 
-Please include:
+Include the following details:
 
-- A description of the issue and its potential impact.
-- Steps to reproduce it, including a proof of concept if available.
-- The affected Pixelian version (see `CORE_VERSION` in `js/core/config.js` or the page's `generator` meta tag).
-- Any suggested mitigation or fix.
+- The affected Pixelian version. You can find it in `js/core/config.js` or the page's `generator` metadata.
+- The potential impact.
+- The steps needed to reproduce the issue.
+- Relevant browser, PHP, or server details.
 
-Do not open a public GitHub issue or disclose the vulnerability publicly before it has been reviewed.
+Omit credentials, tokens, and unnecessary personal information.
 
-## Supported Versions
+## Supported versions
 
-Security fixes are provided for the latest supported minor release.
-
-| Version | Supported |
-| ------- | --------- |
-| `2.x`   | Yes       |
-| `1.x`   | No        |
+Security fixes target the latest supported minor release. The latest published release is `3.0.0`. Entries under `[Unreleased]` describe the development version. See the [CHANGELOG](CHANGELOG.md).
 
 ## Scope
 
-Security issues in Pixelian's shipped template are in scope, including:
-
-- Core code in `js/core/`.
-- The PHP entry point (`index.php`).
-- The reference nginx configuration (`nginx.example.conf`).
-- The setup script (`setup.sh`).
-
-The following are outside the scope of this policy:
-
-- Vulnerabilities introduced by applications built with Pixelian.
-- Custom modules or backend services added by a project.
-- Social engineering.
-- Denial of service caused solely by resource exhaustion.
+| In scope                                                                                   | Outside this policy                                                  |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| The shipped PHP entry point, application initialization, core services, and module loader. | Independently distributed modules and application-specific backends. |
+| The included Card module, frontend assets, configuration, and setup script.                | Vulnerabilities introduced by application modifications.             |
+| The reference nginx configuration.                                                         | Deployment-specific settings outside the supplied configuration.     |
 
 ## Response
 
-Reports are acknowledged within 7 days. Confirmed issues are addressed in patch releases when a fix is available and documented in [CHANGELOG](CHANGELOG.md).
+I acknowledge reports within seven days. Confirmed vulnerabilities are reviewed for impact and affected versions. Published fixes appear under `Security` in the changelog.
 
-Reporters are credited unless they request anonymity.
+Reporters receive credit unless they request anonymity. Please coordinate public disclosure with me after the review and communication of a fix or mitigation.

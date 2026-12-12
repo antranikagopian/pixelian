@@ -1,12 +1,5 @@
 /**
- * Card module descriptor. Default export consumed by
- * js/modules/index.js when "card" is listed in data/modules.json.
- *
- * init(moduleData, mount) receives mount from data/modules.json:
- * { target, position }. Both are optional - when the manifest entry
- * was a plain string, or the fields are absent, the defaults below
- * apply. See GUIDE.md, Add / Remove a Module, for the manifest
- * contract.
+ * Card module descriptor.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
@@ -20,10 +13,22 @@ import { initCard } from './main.js';
 
 /* PUBLIC API */
 
-export default {
+export default
+{
     name: 'card',
     config,
-    init: async (moduleData, mount = {}) => {
+
+    /**
+     * Card initialization with resolved data and mount options.
+     *
+     * @param {Object} moduleData - Module data by file path.
+     * @param {Object} [mount] - Mount options.
+     * @param {string} [mount.target] - Mount selector.
+     * @param {string} [mount.position] - Mount position.
+     * @returns {Promise<void>}
+     */
+    init: async (moduleData, mount = {}) =>
+    {
         await initCard({
             target: mount.target || '#module',
             position: mount.position || 'first',

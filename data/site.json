@@ -1,13 +1,41 @@
 {
-    "schemaVersion": 2,
-    "pixelPatterns": {
-        "default": [1,1,1,1,1,1,1],
-        "error": [1,0,1,0,1,0,1,0,1]
-    },
+    "schemaVersion": 3,
     "title": "YourProject",
     "tagline": "YourTagline",
     "showBrand": true,
     "showTagline": true,
+    "pixelPatterns": 
+    {
+        "default": [1,1,1,1,1,1,1],
+        "error": [1,0,1,0,1,0,1,0,1],
+        "maintenance": 
+        [
+            1,0,0,0,0,0,1,
+            1,1,0,0,0,1,1,
+            1,0,1,0,1,0,1,
+            1,0,0,1,0,0,1,
+            1,0,1,0,1,0,1,
+            1,1,0,0,0,1,1,
+            1,0,0,0,0,0,1
+        ]
+    },
+    "maintenance": 
+    {
+        "enabled": false,
+        "setAt": null,
+        "modifiedAt": null,
+        "message": "",
+        "refresh": 
+        {
+            "enabled": true,
+            "delayMs": 10000
+        }
+    },
+    "privacy":
+    {
+        "savingOff": "You can change your theme and window layout for this visit. Turn on saving if you'd like this browser to remember them next time.\n\nYou can turn saving off and delete these preferences at any time.",
+        "savingOn": "This browser remembers your theme and window layout for future visits.\n\nTurn off saving to delete these preferences. Your browser will remember that saving is off."
+    },
     "copyright": "&copy; {year} YourCopyright",
     "attribution": "Powered by <a href=\"https://pixelian.dev\" target=\"_blank\" rel=\"noopener\">Pixelian.dev</a>",
     "showAttribution": true

@@ -1,34 +1,5 @@
 /**
- * Reusable panel frame. Renders an optional title bar plus a content
- * area. Any module can instantiate its own Panel; multiple panels can
- * coexist with no shared state.
- *
- * When `draggable` is true (and `id` is provided), Panel wraps itself
- * in a Window - adding drag, resize, minimize/maximize/close, bounds
- * clamping, position persistence, and taskbar integration.
- *
- * Options:
- *   title             string   Title text (ignored when showHeader: false).
- *   icon              string   Icon glyph (ignored when showHeader: false).
- *   showHeader        boolean  Whether to render the title bar (default true).
- *   id                string   Unique id, required for draggable panels.
- *   draggable         boolean  Whether to make the panel a window.
- *   showMinimize      boolean  Whether the window has a minimize button
- *                              (default true). Also drives showInTaskbar
- *                              when that option is not explicitly passed.
- *   showMaximize      boolean  Whether the window has a maximize button
- *                              (default true).
- *   showInTaskbar     boolean  Whether to show a taskbar button. Defaults
- *                              to the value of showMinimize.
- *   persistInTaskbar  boolean  Keep the taskbar button visible after the
- *                              window is closed. Default false.
- *   autoMaximizeMobile boolean Auto-maximize on mobile (<=768px). Default
- *                              false.
- *   label             string   Taskbar button label (default: title).
- *   zIndexBase        number   Z-index tier base (default 2000).
- *   minWidth          number   Resize floor width in px (default 260).
- *   minHeight         number   Resize floor height in px (default 80).
- *   className         string   Extra class on the root element.
+ * Shared panel frame with an optional header and window behavior.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
@@ -39,38 +10,55 @@
 
 import { Window } from './window.js';
 import { EVENTS } from './events.js';
+import { renderIcon } from './icons.js';
 
 /* PUBLIC API */
 
-export class Panel {
+export class Panel
+{
     /**
-     * @param {Object} [options] Configuration.
+     * Panel configuration and optional window behavior.
+     *
+     * @param {Object} [options] - Panel configuration.
+     * @param {string} [options.title=''] - Header title.
+     * @param {string} [options.icon=''] - Header and taskbar icon.
+     * @param {boolean} [options.showHeader=true] - Show header.
+     * @param {string|null} [options.id=null] - Unique panel ID.
+     * @param {boolean|null} [options.draggable=null]
+     *   Defaults to true when a header and ID are present.
+     * @param {boolean} [options.showMinimize=true] - Minimize control.
+     * @param {boolean} [options.showMaximize=true] - Maximize control.
+     * @param {boolean|null} [options.showInTaskbar=null]
+     *   Defaults to showMinimize.
+     * @param {boolean} [options.persistInTaskbar=false]
+     *   Retain the taskbar entry after closure.
+     * @param {boolean} [options.autoMaximizeMobile=false]
+     *   Automatically maximize on mobile.
+     * @param {string|null} [options.label=null] - Taskbar label.
+     *   Defaults to title.
+     * @param {Object|null} [options.taskbarGroup=null]
+     *   Optional taskbar group descriptor.
+     * @param {string} options.taskbarGroup.id - Group identifier.
+     * @param {string} [options.taskbarGroup.label] - Group label.
+     * @param {string} [options.taskbarGroup.icon] - Group icon.
+     * @param {number} [options.zIndexBase=2000] - Stacking tier.
+     * @param {number} [options.minWidth=260] - Minimum width in px.
+     * @param {number} [options.minHeight=80] - Minimum height in px.
+     * @param {string} [options.className=''] - Additional CSS classes.
+     * @throws {Error} When a draggable panel lacks a header or ID.
      */
-    constructor({
-        title = '',
-        icon = '',
-        showHeader = true,
-        id = null,
-        draggable = null,
-        showMinimize = true,
-        showMaximize = true,
-        showInTaskbar = null,
-        persistInTaskbar = false,
-        autoMaximizeMobile = false,
-        label = null,
-        zIndexBase = 2000,
-        minWidth = 260,
-        minHeight = 80,
-        className = ''
-    } = {}) {
+    constructor({ title = '', icon = '', showHeader = true, id = null, draggable = null, showMinimize = true, showMaximize = true, showInTaskbar = null, persistInTaskbar = false, autoMaximizeMobile = false, label = null, taskbarGroup = null, zIndexBase = 2000, minWidth = 260, minHeight = 80, className = '' } = {})
+    {
         if (draggable === null) draggable = showHeader && id !== null;
         if (showInTaskbar === null) showInTaskbar = showMinimize;
         if (label === null) label = title;
 
-        if (draggable && !showHeader) {
+        if (draggable && !showHeader)
+        {
             throw new Error('Panel: draggable requires showHeader: true.');
         }
-        if (draggable && !id) {
+        if (draggable && !id)
+        {
             throw new Error('Panel: draggable requires an id.');
         }
 
@@ -94,18 +82,20 @@ export class Panel {
         this._icon = null;
         this._title = null;
 
-        if (showHeader) {
+        if (showHeader)
+        {
             this._header = document.createElement('div');
             this._header.className = 'core-panel-header';
 
             this._icon = document.createElement('span');
             this._icon.className = 'core-panel-icon';
             this._icon.setAttribute('aria-hidden', 'true');
-            this._icon.textContent = icon;
+            renderIcon(this._icon, icon);
 
             this._title = document.createElement('span');
             this._title.className = 'core-panel-title';
             this._title.textContent = title;
+            this._title.title = title;
 
             this._header.appendChild(this._icon);
             this._header.appendChild(this._title);
@@ -116,10 +106,13 @@ export class Panel {
         this._content.className = 'core-panel-content';
         this.el.appendChild(this._content);
 
-        if (draggable) {
-            this._pendingWindow = {
+        if (draggable)
+        {
+            this._pendingWindow =
+            {
                 label,
                 icon,
+                taskbarGroup,
                 showInTaskbar,
                 showMinimize,
                 showMaximize,
@@ -131,28 +124,55 @@ export class Panel {
 
     /* Public API */
 
-    /** @returns {HTMLElement} Root .core-panel element. */
-    get element() { return this.el; }
+    /** 
+     * @returns {HTMLElement} Root .core-panel element. 
+     */
+    get element()
+    {
+        return this.el;
+    }
 
-    /** @returns {HTMLElement} .core-panel-content element. */
-    get content() { return this._content; }
+    /** 
+     * @returns {HTMLElement} .core-panel-content element. 
+     */
+    get content()
+    {
+        return this._content;
+    }
 
-    /** @returns {boolean} Whether the panel renders a title bar. */
-    get hasHeader() { return this._header !== null; }
+    /** 
+     * @returns {boolean} Whether the panel renders a title bar.
+     */
+    get hasHeader()
+    {
+        return this._header !== null;
+    }
 
-    /** @returns {boolean} Whether the panel has been wrapped in a Window. */
-    get hasWindow() { return this.window !== null; }
+    /** 
+     * @returns {boolean} Whether the panel has been wrapped in a Window. 
+     */
+    get hasWindow()
+    {
+        return this.window !== null;
+    }
 
     /* Title and icon */
 
     /**
-     * Set the header title. No-op when showHeader was false.
+     * Panel header title. No-op when showHeader was false.
+     * 
      * @param {string} text New title.
      * @returns {Panel} This panel (for chaining).
      */
-    setTitle(text) {
-        if (this._title) this._title.textContent = text;
-        if (this.window) {
+    setTitle(text)
+    {
+        if (this._title)
+        {
+            this._title.textContent = text;
+            this._title.title = text;
+        }
+        if (this.window)
+        {
             this.window.label = text;
             EVENTS.emit('window:renamed', this.window._payload());
         }
@@ -160,36 +180,53 @@ export class Panel {
     }
 
     /**
-     * Set the header icon. No-op when showHeader was false.
-     * @param {string} text New icon glyph.
-     * @returns {Panel} This panel (for chaining).
+     * Panel and taskbar icon.
+     *
+     * @param {string} icon - Core icon name or text glyph.
+     * @returns {Panel} This panel.
      */
-    setIcon(text) {
-        if (this._icon) this._icon.textContent = text;
-        if (this.window) {
-            this.window.icon = text;
+    setIcon(icon)
+    {
+        if (this._icon)
+        {
+            renderIcon(this._icon, icon);
+        }
+
+        if (this._pendingWindow)
+        {
+            this._pendingWindow.icon = icon;
+        }
+
+        if (this.window)
+        {
+            this.window.icon = icon;
             EVENTS.emit('window:renamed', this.window._payload());
         }
+
         return this;
     }
 
     /* Content */
 
     /**
-     * Remove all children from the content area.
+     * Content area reset.
+     * 
      * @returns {Panel} This panel (for chaining).
      */
-    clearContent() {
+    clearContent()
+    {
         this._content.innerHTML = '';
         return this;
     }
 
     /**
-     * Append one or more nodes to the content area.
+     * Content area children.
+     * 
      * @param {...HTMLElement} nodes Nodes to append.
      * @returns {Panel} This panel (for chaining).
      */
-    appendContent(...nodes) {
+    appendContent(...nodes)
+    {
         for (const n of nodes) this._content.appendChild(n);
         return this;
     }
@@ -197,23 +234,28 @@ export class Panel {
     /* Lifecycle */
 
     /**
-     * Called by the caller after mounting, when the element is
-     * measurable. Attaches the Window wrapper if draggable was
+     * Post-mount window behavior. Window attachment requires a mounted, measurable element. Attaches the Window wrapper if draggable was
      * requested. Idempotent.
+     * 
+     * @throws {Error} When window creation fails.
      */
-    mountWindow() {
+    mountWindow()
+    {
         if (!this._pendingWindow || this.window) return;
 
         const pending = this._pendingWindow;
         this._pendingWindow = null;
 
-        try {
-            this.window = new Window({
+        try
+        {
+            this.window = new Window(
+            {
                 id: this._id,
                 element: this.el,
                 header: this._header,
                 label: pending.label,
                 icon: pending.icon,
+                taskbarGroup: pending.taskbarGroup,
                 showInTaskbar: pending.showInTaskbar,
                 showMinimize: pending.showMinimize,
                 showMaximize: pending.showMaximize,
@@ -223,20 +265,22 @@ export class Panel {
                 minWidth: this._minWidth,
                 minHeight: this._minHeight
             });
-        } catch (err) {
-            // Restore so a retry is possible if Window() threw (e.g., a
-            // future validation).
+        }
+        catch (err)
+        {
+            // Retry after a failed Window constructor
             this._pendingWindow = pending;
             throw err;
         }
     }
 
     /**
-     * Remove the panel from the DOM. Detaches the window first so no
-     * stale state remains in WINDOW_REGISTRY.
+     * Panel teardown.
      */
-    destroy() {
-        if (this.window) {
+    destroy()
+    {
+        if (this.window)
+        {
             this.window.destroy();
             this.window = null;
         }

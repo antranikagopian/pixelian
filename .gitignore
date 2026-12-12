@@ -1,8 +1,4 @@
-# Version control ignores for this project.
-# Ships with the Pixelian template. Sections are grouped by source.
-# Extend as your project adds new tooling (bundler, tests, etc.).
-
-# OS
+# OPERATING SYSTEM FILES
 .DS_Store
 .DS_Store?
 ._*
@@ -12,9 +8,10 @@ Thumbs.db
 ehthumbs.db
 desktop.ini
 
-# Editors
+# EDITORS AND IDES
 .vscode/
 .idea/
+.idea_modules/
 *.sublime-project
 *.sublime-workspace
 *.swp
@@ -24,58 +21,46 @@ desktop.ini
 .settings/
 *.code-workspace
 
-# Logs
+# LOG FILES
 *.log
 logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# Environment
+# ENVIRONMENT FILES
 .env
 .env.*
 !.env.example
 
-# Node (when a bundler is added)
+# NODE.JS DEPENDENCIES
 node_modules/
 .pnpm-store/
 
-# Build output (when a bundler is added)
+# BUILD OUTPUT AND CACHE
 dist/
 build/
 .cache/
 .parcel-cache/
 .next/
 .nuxt/
+.output/
+.angular/
+.sass-cache/
 
-# PHP / Composer (when Laravel arrives)
+# COMPOSER DEPENDENCIES
 vendor/
 *.phar
 
-# Lockfiles - APPLICATION projects should commit these for
-# reproducible deploys. The lines below are for LIBRARY-style
-# projects (published to a registry), where lockfiles are typically
-# omitted. The Pixelian template spawns client applications, so leave
-# them commented out unless you have a specific reason to exclude
-# them.
-# composer.lock
-# package-lock.json
-# yarn.lock
-# pnpm-lock.yaml
-
-# Local dev artifacts
+# LOCAL DEVELOPMENT FILES
 *.local
 *.tmp
 *.bak
 *.orig
 
-# IDE / tool caches
-.idea_modules/
-.angular/
-.sass-cache/
+# TESTING AND COVERAGE
 coverage/
-
-# Test output
 test-results/
 playwright-report/
 cypress/videos/

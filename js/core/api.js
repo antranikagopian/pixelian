@@ -1,32 +1,11 @@
 /**
- * Secure frontend API client for the Laravel backend. Wraps fetch
- * with same-origin credentials, CSRF token headers (via getCsrfToken
- * from utils), Accept: application/json, JSON body on POST/PUT/PATCH,
- * 15 second timeout via AbortController, and structured ApiError on
- * any failure.
- *
- * Error messages are always human-readable. HTML bodies (nginx default
- * pages, CDN error pages, misconfigured proxies) are detected and
- * replaced with a clean status-based message so callers can safely print
- * `err.message` without leaking markup to the UI.
- *
- * SECURITY: the API is responsible for sanitizing content. Callers that
- * render untrusted strings into DOM must sanitize client-side as well -
- * use sanitizeHTML() from core/sanitize.js for any HTML body.
- *
- * Base URL is /api/. Assumes the deployment's nginx config returns
- * bare status codes for API errors (no 302 redirect to HTML). If a
- * proxy in front of Laravel does return HTML, isHTMLContent() below
- * catches it and statusMessage() provides a clean fallback.
+ * API requests with CSRF protection, configurable timeouts,
+ * JSON handling, and structured errors.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
  * @author Antranik Agopian <hello@antranik.dev>
  */
-
-/* IMPORTS */
-
-import { getCsrfToken, getXsrfCookieToken } from './utils.js';
 
 /* CONSTANTS */
 
@@ -36,21 +15,20 @@ const TIMEOUT_MS = 15000;
 /* ERROR CLASS */
 
 /**
- * Structured error thrown by every api call on non-2xx or network
- * failure. `status` is the real HTTP status (0 for network or timeout
- * failures). `body` is the parsed response body when available.
- * `message` is safe for textContent. HTML is stripped from raw text
- * bodies; JSON "message"/"error" fields pass through verbatim, so any
- * caller rendering via innerHTML must still sanitize.
+ * Structured error containing the HTTP status, message,
+ * and response body when available.
  */
-export class ApiError extends Error {
+export class ApiError extends Error
+{
     /**
-     * @param {number} status - HTTP status (0 for network/timeout).
-     * @param {string} message - Human-readable message, never HTML.
-     * @param {*} [body=null] - Parsed response body for inspection.
+     * @param {number} status - HTTP or synthetic error status.
+     * @param {string} message - Human-readable message.
+     * @param {*} [body=null] - Parsed response body.
      */
-    constructor(status, message, body = null) {
+    constructor(status, message, body = null)
+    {
         super(message);
+
         this.name = 'ApiError';
         this.status = status;
         this.body = body;
@@ -59,28 +37,22 @@ export class ApiError extends Error {
 
 /* HELPERS */
 
-/**
- * Recognize HTML responses (nginx default pages, CDN error pages,
- * misconfigured proxies). Those must never be shown as error messages -
- * they leak markup and confuse users.
- *
- * @param {*} text - Value to test.
- * @returns {boolean} True when the value starts with an HTML tag.
+/** 
+ * HTML error response detection. Raw HTML error pages are unsuitable 
+ * for display as messages. 
  */
-function isHTMLContent(text) {
+function isHTMLContent(text)
+{
     return typeof text === 'string' && /^\s*</.test(text);
 }
 
-/**
- * Clean status-based fallback message for HTTP errors. Used when the
- * server does not provide a parseable JSON message and the body is HTML
- * or empty.
- *
- * @param {number} status - HTTP status code.
- * @returns {string} Human-readable message for the status.
+/** 
+ * Missing response message. 
  */
-function statusMessage(status) {
-    const messages = {
+function statusMessage(status)
+{
+    const messages =
+    {
         400: 'Bad request.',
         401: 'Unauthorized.',
         403: 'Forbidden.',
@@ -92,210 +64,312 @@ function statusMessage(status) {
         503: 'Backend unavailable.',
         504: 'Backend timeout.'
     };
+
     return messages[status] || `HTTP ${status}`;
 }
 
 /* REQUEST */
 
-/**
- * Internal request helper. Builds headers, sends fetch, parses response,
- * throws ApiError on non-2xx or network failure.
- *
- * @param {'GET'|'POST'|'PUT'|'PATCH'|'DELETE'} method - HTTP method.
- * @param {string} path - Path relative to /api/ (e.g. '/news').
- * @param {*} [body] - Optional JSON body for POST/PUT/PATCH.
- * @param {Object} [options] - Configuration.
- * @param {number} [options.timeout] - Override the default timeout in ms.
- * @returns {Promise<*>} Parsed JSON response.
- * @throws {ApiError} On non-2xx, network failure, or timeout.
+/** 
+ * Shared response handling.
  */
-async function request(method, path, body, options = {}) {
-    const url = `${BASE_URL}${path}`;
+async function doFetch(url, { method = 'GET', headers = {}, body, timeout } = {})
+{
     const controller = new AbortController();
+
     const timeoutId = setTimeout(
         () => controller.abort(),
-        options.timeout || TIMEOUT_MS
+        timeout || TIMEOUT_MS
     );
 
-    const headers = {
-        'Accept': 'application/json',
-        'X-Requested-With': 'XMLHttpRequest'
-    };
-
-    const rawCsrf = getCsrfToken();
-    if (rawCsrf) {
-        headers['X-CSRF-TOKEN'] = rawCsrf;
-    } else {
-        const cookieCsrf = getXsrfCookieToken();
-        if (cookieCsrf) headers['X-XSRF-TOKEN'] = cookieCsrf;
-    }
-
-    let payload;
-    if (body !== undefined) {
-        headers['Content-Type'] = 'application/json';
-        payload = JSON.stringify(body);
-    }
-
     let res;
-    try {
+
+    try
+    {
         res = await fetch(url, {
             method,
             headers,
-            body: payload,
+            body,
             credentials: 'same-origin',
             signal: controller.signal
         });
-    } catch (err) {
+    }
+    catch (err)
+    {
         clearTimeout(timeoutId);
-        if (err.name === 'AbortError') {
+
+        if (err.name === 'AbortError')
+        {
             throw new ApiError(408, 'Request timed out.', null);
         }
-        throw new ApiError(0, 'Network error. Backend may be unavailable.', null);
+
+        throw new ApiError(
+            0,
+            'Network error. Backend may be unavailable.',
+            null
+        );
     }
-    clearTimeout(timeoutId);
 
     let data = null;
-    const ct = res.headers.get('content-type') || '';
-    if (ct.includes('application/json')) {
-        try { data = await res.json(); } catch { data = null; }
-    } else {
-        try { data = await res.text(); } catch { data = null; }
+
+    try
+    {
+        const ct = res.headers.get('content-type') || '';
+
+        if (ct.includes('application/json'))
+        {
+            data = await res.json();
+        }
+        else
+        {
+            const text = await res.text();
+
+            try
+            {
+                data = JSON.parse(text);
+            }
+            catch
+            {
+                data = text;
+            }
+        }
+    }
+    catch
+    {
+        if (controller.signal.aborted)
+        {
+            throw new ApiError(408, 'Request timed out.', null);
+        }
+    }
+    finally
+    {
+        clearTimeout(timeoutId);
     }
 
-    if (!res.ok) {
-        /* Prefer a clean message from the response. Priority:
-           1. JSON body with a `message` or `error` field (Laravel convention)
-           2. Plain text body that is not HTML (truncated to 200 chars)
-           3. Status-based fallback (never the raw HTML body)
-
-           The raw body is still available on err.body for callers that
-           want to inspect it, but err.message is always human-readable. */
+    if (!res.ok)
+    {
         let msg = statusMessage(res.status);
-        if (data && typeof data === 'object' && (data.message || data.error)) {
+
+        if (data && typeof data === 'object' && (data.message || data.error))
+        {
             msg = data.message || data.error;
-        } else if (typeof data === 'string' && data.trim() && !isHTMLContent(data)) {
+        }
+        else if (typeof data === 'string' && data.trim() && !isHTMLContent(data))
+        {
             msg = data.trim().slice(0, 200);
         }
+
         throw new ApiError(res.status, msg, data);
     }
 
     return data;
 }
 
+/** 
+ * Same-origin request headers.
+ */
+async function request(method, path, body, options = {})
+{
+    const headers =
+    {
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest'
+    };
+
+    const csrf = getCsrfToken();
+
+    if (csrf)
+    {
+        headers['X-CSRF-TOKEN'] = csrf;
+    }
+
+    let payload;
+
+    if (body !== undefined)
+    {
+        headers['Content-Type'] = 'application/json';
+        payload = JSON.stringify(body);
+    }
+
+    return doFetch(`${BASE_URL}${path}`, {
+        method,
+        headers,
+        body: payload,
+        timeout: options.timeout
+    });
+}
+
+/* CSRF */
+
+/**
+ * CSRF token source.
+ *
+ * Same-origin API requests use this value in the X-CSRF-TOKEN
+ * header when a token is available.
+ *
+ * @returns {string} Token, or empty string if unavailable.
+ */
+export function getCsrfToken()
+{
+    const meta = document.querySelector('meta[name="csrf-token"]');
+
+    if (!meta) return '';
+
+    return meta.getAttribute('content') || '';
+}
+
 /* PUBLIC API */
 
 /**
- * GET request to /api/{path}. Cached by the browser according to the
- * server's Cache-Control headers (nginx config sets public, max-age=60
- * for /data/, none for /api/).
+ * Absolute-URL JSON requests.
  *
- * @param {string} path - Path relative to /api/ (e.g. '/news').
- * @param {Object} [options] - Configuration.
- * @param {number} [options.timeout] - Override the default timeout in ms.
- * @returns {Promise<*>} Parsed JSON response.
- * @throws {ApiError} On non-2xx, network failure, or timeout.
+ * Does not prepend the API base path or automatically send
+ * CSRF and X-Requested-With headers. Credentials are limited
+ * to same-origin requests.
+ *
+ * @param {string} url - Absolute resource URL.
+ * @param {Object} [options]
+ * @param {number} [options.timeout] - Timeout in milliseconds.
+ * @param {Object} [options.headers] - Additional headers.
+ * @returns {Promise<*>} Parsed response.
+ * @throws {ApiError} On HTTP, network, or timeout errors.
  */
-export const apiGet = (path, options) => request('GET', path, undefined, options);
+export function fetchExternalJSON(url, { timeout, headers = {} } = {})
+{
+    return doFetch(url, {
+        method: 'GET',
+        headers:
+        {
+            'Accept': 'application/json',
+            ...headers
+        },
+        timeout
+    });
+}
 
 /**
- * POST request to /api/{path} with a JSON body. Laravel will receive
- * `{ ...body }` as the request payload and reject with 422 for
- * validation failures.
- *
- * @param {string} path - Path relative to /api/.
- * @param {*} body - Payload to serialize as JSON.
- * @param {Object} [options] - Configuration.
- * @param {number} [options.timeout] - Override the default timeout in ms.
- * @returns {Promise<*>} Parsed JSON response.
- * @throws {ApiError} On non-2xx, network failure, or timeout.
+ * Same-origin GET.
+ * 
+ * @param {string} path - Path relative to /api.
+ * @param {Object} [options]
+ * @param {number} [options.timeout] - Timeout in milliseconds.
+ * @returns {Promise<*>} Parsed response.
+ * @throws {ApiError} On HTTP, network, or timeout errors.
  */
-export const apiPost = (path, body, options) => request('POST', path, body, options);
+export const apiGet = (path, options) =>
+    request('GET', path, undefined, options);
 
 /**
- * PUT request to /api/{path} with a JSON body. Semantically replaces the
- * resource; for partial updates prefer apiPatch.
- *
- * @param {string} path - Path relative to /api/.
- * @param {*} body - Payload to serialize as JSON.
- * @param {Object} [options] - Configuration.
- * @param {number} [options.timeout] - Override the default timeout in ms.
- * @returns {Promise<*>} Parsed JSON response.
- * @throws {ApiError} On non-2xx, network failure, or timeout.
+ * POST with a JSON body.
+ * 
+ * @param {string} path - Path relative to /api.
+ * @param {*} body - JSON-serializable request body.
+ * @param {Object} [options]
+ * @param {number} [options.timeout] - Timeout in milliseconds.
+ * @returns {Promise<*>} Parsed response.
+ * @throws {ApiError} On HTTP, network, or timeout errors.
  */
-export const apiPut = (path, body, options) => request('PUT', path, body, options);
+export const apiPost = (path, body, options) =>
+    request('POST', path, body, options);
 
 /**
- * PATCH request to /api/{path} with a JSON body. Use for partial
- * updates; use apiPut for full resource replacement.
- *
- * @param {string} path - Path relative to /api/.
- * @param {*} body - Payload to serialize as JSON.
- * @param {Object} [options] - Configuration.
- * @param {number} [options.timeout] - Override the default timeout in ms.
- * @returns {Promise<*>} Parsed JSON response.
- * @throws {ApiError} On non-2xx, network failure, or timeout.
+ * PUT for complete resource replacement.
+ * 
+ * @param {string} path - Path relative to /api.
+ * @param {*} body - JSON-serializable request body.
+ * @param {Object} [options]
+ * @param {number} [options.timeout] - Timeout in milliseconds.
+ * @returns {Promise<*>} Parsed response.
+ * @throws {ApiError} On HTTP, network, or timeout errors.
  */
-export const apiPatch = (path, body, options) => request('PATCH', path, body, options);
+export const apiPut = (path, body, options) =>
+    request('PUT', path, body, options);
 
 /**
- * DELETE request to /api/{path}. Sends no body - the resource is
- * identified by the path alone.
- *
- * @param {string} path - Path relative to /api/.
- * @param {Object} [options] - Configuration.
- * @param {number} [options.timeout] - Override the default timeout in ms.
- * @returns {Promise<*>} Parsed JSON response (usually null).
- * @throws {ApiError} On non-2xx, network failure, or timeout.
+ * PATCH for partial resource updates.
+ * 
+ * @param {string} path - Path relative to /api.
+ * @param {*} body - JSON-serializable request body.
+ * @param {Object} [options]
+ * @param {number} [options.timeout] - Timeout in milliseconds.
+ * @returns {Promise<*>} Parsed response.
+ * @throws {ApiError} On HTTP, network, or timeout errors.
  */
-export const apiDelete = (path, options) => request('DELETE', path, undefined, options);
+export const apiPatch = (path, body, options) =>
+    request('PATCH', path, body, options);
+
+/**
+ * DELETE without a request body.
+ * 
+ * @param {string} path - Path relative to /api.
+ * @param {Object} [options]
+ * @param {number} [options.timeout] - Timeout in milliseconds.
+ * @returns {Promise<*>} Parsed response.
+ * @throws {ApiError} On HTTP, network, or timeout errors.
+ */
+export const apiDelete = (path, options) =>
+    request('DELETE', path, undefined, options);
 
 /* ERROR MESSAGES */
 
 /**
- * Translate an ApiError into a user-facing message, parameterized by the
- * calling command. Handles every status the client realistically
- * encounters, with clean phrasing that never surfaces raw HTML.
+ * Contextual API errors.
  *
- * Callers pass context so the message reads naturally:
- *   describeApiError(err, { prefix: 'news', resource: 'article', id })
- *   -> "news: article "release-1.1.0" not found."
+ * For a missing resource, the message can identify an item
+ * or its collection. Other errors use status-based messages
+ * rather than raw response content.
  *
- * Without `id`, 404 refers to the resource list:
- *   describeApiError(err, { prefix: 'news', resource: 'article' })
- *   -> "news: article list not available."
- *
- * Without `resource`, 404 falls back to the generic statusMessage() text.
- *
- * @param {Error} err - ApiError from this module (or any error).
- * @param {Object} opts - Context for the message.
- * @param {string} [opts.prefix] - Command name prefix (e.g. 'news').
- * @param {string} [opts.resource] - Singular noun for 404 (e.g. 'article').
- * @param {string} [opts.id] - Specific item id, when known.
+ * @param {Error} err - API or other error.
+ * @param {Object} [options]
+ * @param {string} [options.prefix] - Command or context name.
+ * @param {string} [options.resource] - Singular resource name.
+ * @param {string} [options.id] - Specific resource identifier.
  * @returns {string} Human-readable error message.
  */
-export function describeApiError(err, { prefix, resource, id } = {}) {
+export function describeApiError(err, { prefix, resource, id } = {})
+{
     const status = err?.status;
     const p = prefix ? `${prefix}: ` : '';
 
-    if (status === 404) {
-        if (resource && id) return `${p}${resource} "${id}" not found.`;
-        if (resource) return `${p}${resource} list not available.`;
+    if (status === 404)
+    {
+        if (resource && id)
+        {
+            return `${p}${resource} "${id}" not found.`;
+        }
+
+        if (resource)
+        {
+            return `${p}${resource} list not available.`;
+        }
+
         return `${p}${statusMessage(404).toLowerCase()}`;
     }
-    if (status === 0 || status === 502 || status === 503 || status === 504) {
+
+    if (status === 0 || status === 502 || status === 503 || status === 504)
+    {
         return `${p}backend unavailable. Try again later.`;
     }
-    if (status === 408) {
+
+    if (status === 408)
+    {
         return `${p}request timed out. Try again.`;
     }
-    if (status === 429) {
+
+    if (status === 429)
+    {
         return `${p}too many requests. Wait a moment.`;
     }
-    if (status === 500) {
+
+    if (status === 500)
+    {
         return `${p}server error. Try again later.`;
     }
-    if (status) {
+
+    if (status)
+    {
         return `${p}request failed (HTTP ${status}).`;
     }
+
     return `${p}request failed. Try again later.`;
 }

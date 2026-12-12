@@ -1,96 +1,76 @@
 <?php
+declare(strict_types=1);
+
 /**
- * SPA entry point. Emits the full HTML shell: inline design tokens,
- * SITE_CONFIG, the site loader, the no-JS fallback, the module
- * manifest resolution, module data inlining, and the pre-module boot
- * script.
- *
- * Attribution lives here once. Section markers inside the file
- * (MODULE CONFIG, RESOLVE ACTIVE MODULES, Inline module data) do not
- * carry their own @copyright/@license/@author - see GUIDE.md.
- *
- * Card is the shipped default module. data/modules.json ships with
- * ["card"], and the fallback below is ["card"] so a fresh clone
- * always renders something.
+ * Application entry point with server-rendered HTML,
+ * configuration inlining, and client startup.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
  * @author Antranik Agopian <hello@antranik.dev>
  */
 
+date_default_timezone_set('UTC');
+
 header('Content-Type: text/html; charset=utf-8');
 
 /* HELPERS */
 
 /**
- * Compute the column and row count for a flat pixel pattern.
- * Mirrored in js/core/utils.js -> computePixelLayout.
+ * Pixel layout calculation shared with js/core/pixels.js.
  *
- * Override rule (takes priority when $override > 0):
- *   cols = $override, rows = ceil(len / override)
- *
- * Heuristic (no override):
- *   1. Perfect square (n*n, n <= 16): cols = rows = sqrt(n)
- *   2. Multiple of 7 with n > 7: cols = 7, rows = n / 7
- *   3. n <= 7: cols = n, rows = 1
- *   4. Fallback: cols = 7, rows = ceil(n / 7)
- *
- * The override handles pattern lengths the heuristic cannot express
- * cleanly (8, 10, 11, 13, ...). Absent -> heuristic runs.
- *
- * @param int $len      Flat pattern length.
- * @param int $override Optional column override. Zero or less means
- *                      the heuristic runs.
- * @return array{0:int, 1:int} Tuple [cols, rows].
+ * @param int $len - Flat pattern length.
+ * @param int $override - Column override when positive.
+ * @return array{0:int, 1:int} Column and row counts.
  */
-function computePixelLayout(int $len, int $override = 0): array {
-    if ($override > 0) {
+function computePixelLayout(int $len, int $override = 0): array
+{
+    if ($override > 0)
+    {
         return [$override, max(1, (int) ceil($len / $override))];
     }
     $sqrt = (int) round(sqrt($len));
-    if ($sqrt > 0 && $sqrt * $sqrt === $len && $sqrt <= 16) {
+    if ($sqrt > 0 && $sqrt * $sqrt === $len && $sqrt <= 16)
+    {
         return [$sqrt, $sqrt];
     }
-    if ($len > 7 && $len % 7 === 0) {
+    if ($len > 7 && $len % 7 === 0)
+    {
         return [7, intdiv($len, 7)];
     }
-    if ($len <= 7) {
+    if ($len <= 7)
+    {
         return [$len, 1];
     }
     return [7, (int) ceil($len / 7)];
 }
 
 /**
- * Normalize raw pixelPatterns input from data/site.json into a
- * name-keyed map of { pattern, cols, rows }. Accepts two entry shapes
- * per name:
+ * Normalize named pixel patterns and optional column overrides.
+ * Skip invalid entries and normalize values to 0 or 1.
  *
- *   "name": [1,0,1, ...]              raw 0/1 array, cols auto-computed
- *   "name": { "pattern": [...],
- *             "cols": <int> }         explicit cols override
- *
- * Invalid names, empty arrays, and malformed entries are skipped
- * silently. Values are coerced to 0 or 1. Returns an empty array when
- * input is not an array or no valid entries exist, so callers can
- * treat absence as "no overrides".
- *
- * @param mixed $raw - The value of data/site.json -> pixelPatterns.
+ * @param mixed $raw - Configured pixel patterns.
  * @return array<string, array{pattern:int[], cols:int, rows:int}>
  */
-function normalizePixelPatterns($raw): array {
+function normalizePixelPatterns($raw): array
+{
     if (!is_array($raw)) return [];
 
     $normalizedPatterns = [];
-    foreach ($raw as $name => $entry) {
+    foreach ($raw as $name => $entry)
+    {
         if (!is_string($name) || !preg_match('/^[a-z0-9_-]+$/i', $name)) continue;
 
         $pattern = null;
         $override = 0;
-        if (is_array($entry) && array_key_exists('pattern', $entry)) {
+        if (is_array($entry) && array_key_exists('pattern', $entry))
+        {
             if (!is_array($entry['pattern'])) continue;
             $pattern = $entry['pattern'];
             $override = isset($entry['cols']) ? (int) $entry['cols'] : 0;
-        } elseif (is_array($entry)) {
+        }
+        elseif (is_array($entry))
+        {
             $pattern = $entry;
         }
         if (!is_array($pattern) || count($pattern) === 0) continue;
@@ -106,44 +86,143 @@ function normalizePixelPatterns($raw): array {
     return $normalizedPatterns;
 }
 
-/* CORE VERSION
-   Read CORE_VERSION from js/core/config.js so the generator meta tag
-   stays in sync without editing index.php on every release. */
+
+/* CORE VERSION */
+
 $coreConfigPath = __DIR__ . '/js/core/config.js';
 $coreVersion = '0.0.0';
-if (is_readable($coreConfigPath)) {
+
+if (is_readable($coreConfigPath))
+{
     $raw = @file_get_contents($coreConfigPath);
-    if ($raw !== false
-        && preg_match('/CORE_VERSION\s*=\s*[\'"]([^\'"]+)[\'"]/', $raw, $m)) {
-        $coreVersion = $m[1];
+
+    if ($raw !== false && preg_match('/CORE_VERSION\s*=\s*[\'"]([^\'"]+)[\'"]/', $raw, $matches))
+    {
+        $coreVersion = $matches[1];
     }
 }
 
-/* SITE DATA
-   Read data/site.json once so SITE_CONFIG and the no-JS grid share
-   the same pixel pattern. Modules read the same field via
-   window.__SITE_DATA__ (set by app.js from the inlined data-site
-   script). One source, one edit to change the pattern everywhere.
+/* PLACEHOLDERS */
 
-   Layout (columns, rows) comes from computePixelLayout above. The
-   optional data/site.json -> pixelCols field overrides the heuristic
-   for pattern lengths the heuristic cannot express cleanly. */
-$siteDataPath = __DIR__ . '/data/site.json';
-$siteData = [];
-if (is_readable($siteDataPath)) {
-    $raw = @file_get_contents($siteDataPath);
-    $parsed = $raw !== false ? json_decode($raw, true) : null;
-    if (is_array($parsed)) $siteData = $parsed;
+$pixelianName = 'Pixelian';
+$nextYearTimestamp = strtotime('+1 year');
+
+$corePlaceholders = [
+    '{pixelianName}' => $pixelianName,
+    '{pixelianNameLower}' => strtolower($pixelianName),
+    '{pixelianVersion}' => $coreVersion,
+    '{year}' => date('Y'),
+    '{nextYearDate}' => date('Ymd', $nextYearTimestamp),
+    '{nextYearDateTime}' => date('YmdHis', $nextYearTimestamp)
+];
+
+$globalPlaceholders = [];
+$placeholdersPath = __DIR__ . '/data/placeholders.json';
+
+if (is_readable($placeholdersPath))
+{
+    $placeholderRaw = @file_get_contents($placeholdersPath);
+    $placeholderData = $placeholderRaw !== false
+        ? json_decode($placeholderRaw, true)
+        : null;
+
+    if (is_array($placeholderData))
+    {
+        foreach ($placeholderData as $token => $value)
+        {
+            if (is_string($token) && is_string($value))
+            {
+                $globalPlaceholders[$token] = $value;
+            }
+        }
+    }
 }
 
-$pixelPatterns = normalizePixelPatterns($siteData['pixelPatterns'] ?? null);
+// Built-in placeholders take precedence over configured values.
+$basePlaceholders = $corePlaceholders + $globalPlaceholders;
 
-/* Schema 2 requires pixelPatterns.default. Fall back to the built-in
-   so the page renders (brand underline, loader, no-JS card) even on an
-   invalid config. app.js shows the schema dialog separately. */
-if (!isset($pixelPatterns['default'])) {
+/* SITE DATA */
+
+$siteDataPath = __DIR__ . '/data/site.json';
+$siteData = [];
+
+if (is_readable($siteDataPath))
+{
+    $raw = @file_get_contents($siteDataPath);
+    $parsed = $raw !== false ? json_decode($raw, true) : null;
+
+    if (is_array($parsed))
+    {
+        $siteData = $parsed;
+    }
+}
+
+/* STORAGE */
+
+$storageId = $siteData['storageId'] ?? null;
+
+if (is_string($storageId) && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $storageId))
+{
+    $storagePrefix = 'pixelian:' . $storageId . ':';
+}
+else
+{
+    // Legacy installation ID fallback.
+    $entryPath = $_SERVER['SCRIPT_NAME'] ?? '/index.php';
+    $storagePrefix = 'pixelian:path:' . rawurlencode(dirname($entryPath)) . ':';
+}
+
+/* MAINTENANCE */
+
+$maintenanceConfig = $siteData['maintenance'] ?? [];
+if (!is_array($maintenanceConfig))
+{
+    $maintenanceConfig = [];
+}
+
+$maintenance = [
+    'enabled' => ($maintenanceConfig['enabled'] ?? false) === true,
+    'setAt' => $maintenanceConfig['setAt'] ?? null,
+    'modifiedAt' => $maintenanceConfig['modifiedAt'] ?? null,
+    'message' => $maintenanceConfig['message'] ?? '',
+    'refresh' => $maintenanceConfig['refresh'] ?? null
+];
+
+$maintenanceEnabled = $maintenance['enabled'];
+
+if (($_GET['maintenanceStatus'] ?? null) === '1')
+{
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+
+    if (($siteData['schemaVersion'] ?? null) !== 3)
+    {
+        http_response_code(503);
+        echo '{}';
+        exit;
+    }
+
+    echo json_encode(
+        $maintenance,
+        JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
+    );
+    exit;
+}
+
+if ($maintenanceEnabled)
+{
+    http_response_code(503);
+    header('Cache-Control: no-store');
+}
+
+$pixelPatterns = normalizePixelPatterns(
+    $siteData['pixelPatterns'] ?? null
+);
+
+if (!isset($pixelPatterns['default']))
+{
     $pixelPatterns['default'] = [
-        'pattern' => [1, 1, 1, 1, 1, 1, 1],
+        'pattern' => [1,1,1,1,1,1,1],
         'cols' => 7,
         'rows' => 1
     ];
@@ -153,53 +232,83 @@ $pixelPattern = $pixelPatterns['default']['pattern'];
 $pixelCols = $pixelPatterns['default']['cols'];
 $pixelRows = $pixelPatterns['default']['rows'];
 
-/* MODULE CONFIG
-   Active modules are read from data/modules.json (overridden per
-   deployment at merge time). Edit that file, not this one.
+/* MODULE CONFIG */
 
-   Two entry forms, mixed freely:
-
-     Strings - mount defaults (target '#module', position 'first'):
-       {"modules": ["card", "module-a"]}
-
-     Objects - explicit placement per module:
-       {"modules": [
-           { "name": "card", "target": "#module", "position": "first" },
-           { "name": "module-a", "target": "#hero" }
-       ]}
-
-   Every name must correspond to js/modules/{name}/manifest.js.
-   Unknown names are skipped. Missing file falls back to ["card"].
-   Add a module: see GUIDE.md, Add / Remove a Module. */
-
-/* RESOLVE ACTIVE MODULES
-   Read data/modules.json (Pixelian default, overridden per deployment).
-   Missing file falls back to ["card"] so a fresh clone still renders.
-   Normalizes both string and object entries into a name-only list -
-   PHP only needs the names for preloads, CSS injection, and data
-   inlining. Target/position flow through the inlined
-   <script id="data-modules"> to JS, which passes them to each
-   manifest.init as the `mount` argument. */
 $modulesPath = __DIR__ . '/data/modules.json';
 $rawModules = ['card'];
-if (is_readable($modulesPath)) {
-    $parsed = json_decode(file_get_contents($modulesPath), true);
-    if (is_array($parsed['modules'] ?? null)) {
+$modulePlaceholders = [];
+
+$raw = @file_get_contents($modulesPath);
+
+if ($raw !== false)
+{
+    $parsed = json_decode($raw, true);
+
+    if (is_array($parsed['modules'] ?? null))
+    {
         $rawModules = $parsed['modules'];
     }
 }
+
+foreach ($rawModules as $entry)
+{
+    if (!is_array($entry)) continue;
+
+    $name = $entry['name'] ?? null;
+    if (!is_string($name)) continue;
+
+    $rawPlaceholders = $entry['placeholders'] ?? null;
+    if (!is_array($rawPlaceholders)) continue;
+
+    $filtered = [];
+    foreach ($rawPlaceholders as $token => $value)
+    {
+        if (!is_string($token)) continue;
+        if (is_string($value) || is_numeric($value))
+        {
+            $filtered[$token] = strval($value);
+        }
+    }
+
+    if ($filtered)
+    {
+        $modulePlaceholders[$name] = $filtered;
+    }
+}
+
+/* ACTIVE MODULES */
+
 $activeModules = [];
-foreach ($rawModules as $entry) {
+
+foreach ($rawModules as $entry)
+{
     $name = is_array($entry) ? ($entry['name'] ?? null) : $entry;
-    if (!is_string($name) || !preg_match('/^[a-z0-9_-]+$/i', $name)) continue;
-    if (in_array($name, ['site', 'modules'], true)) continue;
-    if (in_array($name, $activeModules, true)) continue;
+
+    if (!is_string($name) || !preg_match('/^[a-z0-9_-]+$/i', $name))
+    {
+        continue;
+    }
+
+    if (in_array($name, ['site', 'modules', 'placeholders'], true))
+    {
+        continue;
+    }
+
+    if (in_array($name, $activeModules, true))
+    {
+        continue;
+    }
 
     $activeModules[] = $name;
 }
+
+if ($maintenanceEnabled)
+{
+    $activeModules = [];
+}
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-storage-prefix="<?= htmlspecialchars($storagePrefix, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -211,29 +320,24 @@ foreach ($rawModules as $entry) {
     <meta name="generator" content="Pixelian <?php echo htmlspecialchars($coreVersion, ENT_QUOTES); ?>" />
     <link rel="canonical" href="https://YourDomain" />
 
-    <!-- Open Graph -->
+    <!-- OPEN GRAPH -->
     <meta property="og:title" content="YourProject - YourTagline" />
     <meta property="og:description" content="YourDescription" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://YourDomain" />
-    <meta property="og:image" content="https://YourDomain/media/og.png" />
+    <meta property="og:image" content="https://YourDomain/media/images/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
 
-    <!-- Twitter Card -->
+    <!-- TWITTER CARD -->
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="YourProject - YourTagline" />
     <meta name="twitter:description" content="YourDescription" />
-    <meta name="twitter:image" content="https://YourDomain/media/og.png" />
+    <meta name="twitter:image" content="https://YourDomain/media/images/og.png" />
 
-    <!-- Theme color, kept in sync with the saved site theme by the
-         inline script below. Single tag so mobile chrome follows the
-         site theme, not the OS theme. -->
     <meta name="theme-color" content="#000000" />
 
-    <!-- CSRF token, read by core/api.js before any /api/ call.
-         Empty until Laravel wires in; api.js falls back to the
-         XSRF-TOKEN cookie. -->
+    <!-- Read by js/core/api.js. -->
     <meta name="csrf-token" content="" />
 
     <!-- ICONS -->
@@ -243,52 +347,50 @@ foreach ($rawModules as $entry) {
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="shortcut icon" href="/icons/favicon.ico" />
 
-    <!-- Module preloads. Manifests and mains preloaded so the dynamic
-         import in js/modules/index.js resolves from cache. JSON is
-         inlined by PHP below; do not preload it. -->
 <?php
-foreach ($activeModules as $name) {
-    $base = '/js/modules/' . $name;
-    foreach (['manifest.js', 'main.js'] as $file) {
-        if (!is_readable(__DIR__ . $base . '/' . $file)) continue;
-        echo '    <link rel="modulepreload" href="'
-           . htmlspecialchars($base . '/' . $file, ENT_QUOTES)
-           . '" />' . "\n";
+foreach ($activeModules as $name)
+{
+    foreach (['manifest.js', 'main.js'] as $file)
+    {
+        $path = '/js/modules/' . $name . '/' . $file;
+
+        if (!is_readable(__DIR__ . $path))
+        {
+            continue;
+        }
+
+        echo '    <link rel="modulepreload" href="' . htmlspecialchars($path, ENT_QUOTES) . '" />' . "\n";
     }
 }
-?>
 
-    <!-- Core stylesheets -->
-    <link rel="stylesheet" href="/css/site.css" />
-    <link rel="stylesheet" href="/css/theme.css" />
-    <link rel="stylesheet" href="/css/panel.css" />
-    <link rel="stylesheet" href="/css/taskbar.css" />
+/* STYLESHEETS */
 
-    <!-- Module stylesheets, auto-injected from data/modules.json.
-         Only /css/{name}.css is auto-injected. Modules with additional
-         CSS files load them via loadCSS() in init(). -->
-<?php
-foreach ($activeModules as $name) {
-    if (!is_readable(__DIR__ . '/css/' . $name . '.css')) continue;
-    echo '    <link rel="stylesheet" href="/css/'
-       . htmlspecialchars($name, ENT_QUOTES)
-       . '.css" />' . "\n";
+foreach (['site', 'theme', 'panel', 'privacy', 'taskbar'] as $stylesheet)
+{
+    echo '    <link rel="stylesheet" href="/css/' . $stylesheet . '.css" />' . "\n";
+}
+
+foreach ($activeModules as $name)
+{
+    $path = '/css/' . $name . '.css';
+
+    if (!is_readable(__DIR__ . $path))
+    {
+        continue;
+    }
+
+    echo '    <link rel="stylesheet" href="' . htmlspecialchars($path, ENT_QUOTES) . '" />' . "\n";
 }
 ?>
 
-    <!-- Preload: error.css is loaded on-demand by error.js when a
-         dialog opens. Not a module CSS file. -->
+    <!-- Applied on demand by js/core/error.js. -->
     <link rel="preload" href="/css/error.css" as="style" />
 
     <style>
-        /**
-         * Critical render-path styles: tokens, loader, site layout,
-         * and the no-JS fallback overlay.
-         */
-
         /* DESIGN TOKENS */
 
-        :root {
+        :root
+        {
             /* BASE */
             --site-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             --site-font-size-base: 1rem;
@@ -301,11 +403,6 @@ foreach ($activeModules as $name) {
             --site-text-shadow: #aaaaaa;
             --site-pixel-size: 2.4rem;
 
-            /* Brand underline. Dash count follows the pixel pattern
-               column count so the underline and the pattern share a
-               shape. Set from data/site.json -> pixelPattern at
-               request time (see the SITE DATA block in index.php).
-               Dash = 2/7em, gap = 1/7em, both exact via calc(). */
             --site-underline-dashes: <?php echo (int) $pixelCols; ?>;
             --site-underline-dash: calc(2em / 7);
             --site-underline-gap: calc(1em / 7);
@@ -343,17 +440,26 @@ foreach ($activeModules as $name) {
             --site-loader-end-delay: 500ms;
         }
 
-        @media (max-width: 540px) {
-            :root { --site-main-inner-inset: 0.25rem; }
+        @media (max-width: 540px)
+        {
+            :root
+            {
+                --site-main-inner-inset: 0.25rem;
+            }
         }
 
-        @media (max-height: 450px) {
-            :root { --site-gap: 0.7rem; }
+        @media (max-height: 450px)
+        {
+            :root
+            {
+                --site-gap: 0.7rem;
+            }
         }
 
         /* THEMES */
 
-        .site-dark {
+        .site-dark
+        {
             --site-bg: var(--site-bg-dark);
             --site-fg: var(--site-bg-light);
             --site-text: var(--site-text-dark);
@@ -370,7 +476,8 @@ foreach ($activeModules as $name) {
             --site-button-focus: #4cffb0;
         }
 
-        .site-light {
+        .site-light
+        {
             --site-bg: var(--site-bg-light);
             --site-fg: var(--site-bg-dark);
             --site-text: var(--site-text-light);
@@ -389,26 +496,56 @@ foreach ($activeModules as $name) {
 
         /* RESET */
 
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        *
+        {
+            margin: 0; padding: 0; box-sizing: border-box;
+        }
 
-        .align-left { display: inline-block; }
-        .align-center { display: block; width: fit-content; margin: 0 auto; }
-        .align-right { display: block; width: fit-content; margin-left: auto; }
+        .align-left
+        {
+            display: inline-block;
+        }
+        .align-center
+        {
+            display: block; width: fit-content; margin: 0 auto;
+        }
+        .align-right
+        {
+            display: block; width: fit-content; margin-left: auto;
+        }
 
-        /* Clip horizontal overflow without creating a scroll container
-           (which would break sticky positioning). `hidden` fallback for
-           browsers without `clip`. */
-        html, body {
+        /* Screen-reader-only content */
+        .sr-only
+        {
+            position: absolute !important;
+            width: 1px !important;
+            height: 1px !important;
+            padding: 0 !important;
+            margin: -1px !important;
+            overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important;
+            white-space: nowrap !important;
+            border: 0 !important;
+        }
+
+        /* Prefer clipping without creating a scroll container. */
+        html, body
+        {
             overflow-x: hidden;
         }
-        @supports (overflow-x: clip) {
-            html, body {
+        @supports (overflow-x: clip)
+        {
+            html, body
+            {
                 overflow-x: clip;
             }
         }
 
-        body {
+        body
+        {
             display: grid;
+            /* Viewport width constraint */
+            grid-template-columns: minmax(0, 1fr);
             grid-template-rows: auto 1fr auto;
             min-height: 100vh;
             background: var(--site-bg);
@@ -419,14 +556,16 @@ foreach ($activeModules as $name) {
             transition: background-color var(--site-transition-base);
         }
 
-        :focus-visible {
+        :focus-visible
+        {
             outline: 2px dashed var(--site-button-focus);
             outline-offset: 0.125rem;
         }
 
         /* HEADER */
 
-        header {
+        header
+        {
             grid-row: 1;
             position: sticky;
             display: flex;
@@ -444,7 +583,8 @@ foreach ($activeModules as $name) {
             z-index: 100;
         }
 
-        header .brand h1 {
+        header .brand h1
+        {
             font-size: 1.7rem;
             font-weight: 700;
             text-transform: uppercase;
@@ -459,10 +599,8 @@ foreach ($activeModules as $name) {
             border-bottom: none;
         }
 
-        /* Dashed underline centered on the brand text. Dash count
-           matches the pixel column count from data/site.json ->
-           pixelPattern. */
-        header .brand h1::after {
+        header .brand h1::after
+        {
             content: '';
             position: absolute;
             left: 50%;
@@ -480,8 +618,8 @@ foreach ($activeModules as $name) {
             );
         }
 
-        /* Softened opacity so the tagline reads as description, not duplicate. */
-        header .brand p {
+        header .brand p
+        {
             font-size: 0.9rem;
             opacity: 0.55;
             color: var(--site-text);
@@ -489,7 +627,8 @@ foreach ($activeModules as $name) {
 
         /* MAIN */
 
-        main {
+        main
+        {
             grid-row: 2;
             display: flex;
             flex-direction: column;
@@ -501,7 +640,8 @@ foreach ($activeModules as $name) {
 
         /* MODULE */
 
-        #module {
+        #module
+        {
             display: flex;
             flex-wrap: wrap;
             justify-content: center;
@@ -514,21 +654,26 @@ foreach ($activeModules as $name) {
             min-width: 17.5rem;
             gap: var(--site-gap);
         }
-        #module::before {
+        #module::before
+        {
             content: "";
             position: absolute;
             pointer-events: none;
             z-index: 25;
         }
 
-        @media (max-height: 450px) {
-            #module { width: 95vw; gap: 0.5rem; }
+        @media (max-height: 450px)
+        {
+            #module
+            {
+                width: 95vw; gap: 0.5rem;
+            }
         }
 
         /* LOADER */
 
-        /* Fixed full-viewport so it covers draggable panels (z-index 2000-4999). */
-        #siteLoader {
+        #siteLoader
+        {
             position: fixed;
             inset: 0;
             background: var(--site-bg);
@@ -538,17 +683,20 @@ foreach ($activeModules as $name) {
             align-items: center;
             transition: opacity var(--site-transition-slow), visibility var(--site-transition-slow);
         }
-        #siteLoader.hidden {
+        #siteLoader.is-hidden
+        {
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
         }
-        .site-loader-pixels {
+        .site-loader-pixels
+        {
             display: flex;
             gap: var(--site-loader-pixel-gap);
             align-items: center;
         }
-        .site-loader-pixel {
+        .site-loader-pixel
+        {
             width: var(--site-loader-pixel-size);
             height: var(--site-loader-pixel-size);
             background: var(--site-fg);
@@ -559,16 +707,25 @@ foreach ($activeModules as $name) {
             transition: opacity var(--site-loader-pixel-fade-duration) ease,
                         transform var(--site-loader-pixel-settle-duration) cubic-bezier(0.4, 0, 0.2, 1);
         }
-        #siteLoader.loader-wave .site-loader-pixel {
+        #siteLoader.site-loader-wave .site-loader-pixel
+        {
             animation: pixel-wave var(--site-loader-pixel-wave-duration) ease-in-out infinite alternate;
         }
-        @keyframes pixel-wave {
-            0%   { opacity: 1; transform: scale(1); }
-            100% { opacity: var(--site-loader-pixel-opacity-min); transform: scale(var(--site-loader-pixel-scale-min)); }
+        @keyframes pixel-wave
+        {
+            0%
+            {
+                opacity: 1; transform: scale(1);
+            }
+            100%
+            {
+                opacity: var(--site-loader-pixel-opacity-min); transform: scale(var(--site-loader-pixel-scale-min));
+            }
         }
 
         /* SHARED LABEL */
-        .site-dashed-label {
+        .site-dashed-label
+        {
             display: inline-flex;
             align-items: center;
             gap: 0.75rem;
@@ -580,8 +737,8 @@ foreach ($activeModules as $name) {
             line-height: 1;
         }
 
-        .site-dashed-label::before,
-        .site-dashed-label::after {
+        .site-dashed-label::before, .site-dashed-label::after
+        {
             content: "";
             width: 2rem;
             height: 1px;
@@ -595,7 +752,8 @@ foreach ($activeModules as $name) {
             );
         }
 
-        .site-dashed-divider {
+        .site-dashed-divider
+        {
             width: 5rem;
             height: 1px;
             background-image: repeating-linear-gradient(
@@ -609,13 +767,261 @@ foreach ($activeModules as $name) {
             flex-shrink: 0;
         }
 
-        /* ERROR */
+        /* CRT OVERLAY */
 
-        /* Fallback error overlay. Only fires when js/app.js fails to load.
-           URL errors use the core ErrorDialog panel via app.js instead.
-           Structure: divider -> canvas -> divider -> message, inside .core-panel so
-           frame, shadow, radius, padding come from panel.css. */
-        .site-error {
+        .site-crt
+        {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 3;
+            background:
+                repeating-linear-gradient(
+                    to bottom,
+                    transparent 0,
+                    transparent 2px,
+                    rgba(var(--panel-bg-rgb), 0.12) 2px,
+                    rgba(var(--panel-bg-rgb), 0.12) 3px
+                ),
+                radial-gradient(
+                    ellipse at center,
+                    transparent 55%,
+                    rgba(var(--panel-bg-rgb), 0.2) 100%
+                );
+        }
+
+        .site-crt-reveal
+        {
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        .site-crt-reveal.site-crt-on
+        {
+            opacity: 1;
+        }
+
+        .site-crt
+        {
+            animation: crt-scan-drift 6s linear infinite;
+        }
+
+        .site-crt::before
+        {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+
+            -webkit-backdrop-filter: brightness(1);
+            backdrop-filter: brightness(1);
+
+            animation: crt-flicker 13s steps(1, end) infinite;
+        }
+
+        @keyframes crt-scan-drift
+        {
+            from
+            {
+                background-position: 0 0, center;
+            }
+
+            to
+            {
+                background-position: 0 72px, center;
+            }
+        }
+
+        @keyframes crt-flicker
+        {
+            0%, 11.9%
+            {
+                -webkit-backdrop-filter: brightness(1);
+                backdrop-filter: brightness(1);
+            }
+
+            12%
+            {
+                -webkit-backdrop-filter: brightness(0.92);
+                backdrop-filter: brightness(0.92);
+            }
+
+            12.2%
+            {
+                -webkit-backdrop-filter: brightness(1.08);
+                backdrop-filter: brightness(1.08);
+            }
+
+            12.4%
+            {
+                -webkit-backdrop-filter: brightness(0.96);
+                backdrop-filter: brightness(0.96);
+            }
+
+            12.7%, 36.9%
+            {
+                -webkit-backdrop-filter: brightness(1);
+                backdrop-filter: brightness(1);
+            }
+
+            37%
+            {
+                -webkit-backdrop-filter: brightness(0.94);
+                backdrop-filter: brightness(0.94);
+            }
+
+            37.3%
+            {
+                -webkit-backdrop-filter: brightness(1.06);
+                backdrop-filter: brightness(1.06);
+            }
+
+            37.6%, 70.9%
+            {
+                -webkit-backdrop-filter: brightness(1);
+                backdrop-filter: brightness(1);
+            }
+
+            71%
+            {
+                -webkit-backdrop-filter: brightness(0.91);
+                backdrop-filter: brightness(0.91);
+            }
+
+            71.2%
+            {
+                -webkit-backdrop-filter: brightness(1.10);
+                backdrop-filter: brightness(1.10);
+            }
+
+            71.35%
+            {
+                -webkit-backdrop-filter: brightness(0.97);
+                backdrop-filter: brightness(0.97);
+            }
+
+            71.6%, 100%
+            {
+                -webkit-backdrop-filter: brightness(1);
+                backdrop-filter: brightness(1);
+            }
+        }
+
+        /* MAINTENANCE */
+
+        .core-maintenance
+        {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            padding: var(--site-gap);
+            box-sizing: border-box;
+        }
+
+        .core-maintenance-card h1, .core-maintenance-card p
+        {
+            margin: 0;
+        }
+
+        .core-maintenance-card .site-dashed-label
+        {
+            max-width: 100%;
+            white-space: normal;
+            text-align: center;
+        }
+
+        .core-maintenance-details
+        {
+            display: grid;
+            width: 100%;
+            max-width: 20rem;
+            text-align: center;
+        }
+
+        .core-maintenance-details p
+        {
+            margin: 0;
+            font-size: 0.9rem;
+            line-height: 1.55;
+            color: var(--panel-text);
+            opacity: 0.72;
+            overflow-wrap: anywhere;
+        }
+
+        #maintenanceStatus
+        {
+            margin: 0 0 0.5rem;
+            font-size: 1.2rem;
+            font-weight: 400;
+            letter-spacing: 0.04em;
+            line-height: 1.35;
+            color: var(--panel-text);
+            opacity: 1;
+        }
+
+        .core-maintenance-highlight
+        {
+            color: var(--panel-accent);
+            font-weight: 600;
+        }
+
+        #maintenanceMessage, #maintenanceEstimate, #maintenanceOriginal
+        {
+            white-space: pre-line;
+        }
+
+        #maintenanceEstimate, #maintenanceOriginal
+        {
+            margin-top: 1.55em;
+        }
+
+        .core-maintenance-details .core-maintenance-countdown, .core-maintenance-seconds
+        {
+            color: var(--panel-accent);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum";
+            white-space: nowrap;
+            text-shadow: 0 0 8px rgba(76, 255, 176, 0.2);
+        }
+
+        .core-maintenance-details .core-maintenance-countdown
+        {
+            opacity: 1;
+        }
+
+        .site-light .core-maintenance-countdown, .site-light .core-maintenance-seconds
+        {
+            text-shadow: 0 0 8px rgba(0, 102, 204, 0.15);
+        }
+
+        .core-maintenance-details .core-maintenance-refresh-message
+        {
+            font-size: 0.8125rem;
+            font-weight: 400;
+            line-height: 1.55;
+            color: rgba(var(--panel-text-rgb), 0.72);
+            opacity: 1;
+            white-space: normal;
+            text-shadow: none;
+        }
+
+        #maintenanceActions
+        {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 0.75rem;
+        }
+
+        .core-maintenance-card [hidden], #maintenanceActions[hidden]
+        {
+            display: none;
+        }
+
+        /* ERROR OVERLAY */
+
+        .site-error
+        {
             position: fixed;
             inset: 0;
             display: flex;
@@ -628,13 +1034,19 @@ foreach ($activeModules as $name) {
             font-family: var(--site-font-family);
         }
 
-        .site-error-card {
+        /* SHARED CARDS */
+
+        .site-error-card, .core-maintenance-card
+        {
+            background: var(--panel-bg);
             width: 100%;
             max-width: 22rem;
             text-align: center;
+            color: rgb(var(--panel-text));
         }
 
-        .site-error .core-panel-content {
+        :is(.site-error, .core-maintenance) .core-panel-content
+        {
             padding: 1.5rem 1rem;
             display: flex;
             flex-direction: column;
@@ -642,62 +1054,100 @@ foreach ($activeModules as $name) {
             gap: 1.25rem;
         }
 
-        /* Canvas bg + border match the site card pattern. position
-           relative so the badge can anchor to the bottom edge.
-           margin-bottom reserves space for the badge overhang. */
-        .site-error-canvas {
+        :is(.site-error, .core-maintenance) .core-panel-content .site-dashed-label
+        {
+            color: var(--panel-text);
+        }
+
+        :is(.site-error, .core-maintenance) .core-panel-content .site-dashed-label::before, :is(.site-error, .core-maintenance) .core-panel-content .site-dashed-label::after
+        {
+            background-image: linear-gradient(
+                to right,
+                rgba(var(--panel-text-rgb, var(--site-text-rgb)), 0.25) 0 0.5rem,
+                transparent 0.5rem 0.75rem,
+                rgba(var(--panel-text-rgb, var(--site-text-rgb)), 0.25) 0.75rem 1.25rem,
+                transparent 1.25rem 1.5rem,
+                rgba(var(--panel-text-rgb, var(--site-text-rgb)), 0.25) 1.5rem 2rem
+            );
+        }
+
+        :is(.site-error, .core-maintenance) .core-panel-content .site-dashed-divider
+        {
+            background-image: repeating-linear-gradient(
+                to right,
+                rgba(var(--panel-text-rgb, var(--site-text-rgb)), 0.25) 0 0.5rem,
+                transparent 0.5rem 0.75rem
+            );
+        }
+
+        /* PIXEL CANVAS */
+
+        .core-pixels-canvas
+        {
             position: relative;
             width: 10rem;
             height: 10rem;
             box-sizing: border-box;
-            border: 1px solid rgba(var(--site-text-rgb), 0.15);
+            border: 1px solid rgba(var(--panel-text-rgb), 0.15);
             border-radius: 0.125rem;
-            background: rgba(15, 15, 15, 0.92);
+            background: rgba(var(--panel-bg-rgb), 0.92);
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-        }
-        .site-light .site-error-canvas {
-            background: rgba(255, 255, 255, 0.95);
+            overflow: hidden;
         }
 
-        .site-error-grid {
+        .core-pixels-grid
+        {
             display: grid;
         }
 
-        .site-error-pixel {
+        .core-pixels-cell
+        {
             width: 1rem;
             height: 1rem;
-            background: var(--site-fg);
+            background: var(--panel-text);
             opacity: 0;
             transition: opacity 0.3s;
             image-rendering: pixelated;
         }
 
-        .site-error-pixel.on {
+        .core-pixels-cell.is-on
+        {
             opacity: 1;
-            animation: pixelErrorPulse 1.8s ease-in-out infinite alternate;
+            animation: pixel-pulse 1.8s ease-in-out infinite alternate;
         }
 
-        @keyframes pixelErrorPulse {
-            0%   { opacity: 0.4; }
-            100% { opacity: 1; }
+        @keyframes pixel-pulse
+        {
+            0%
+            {
+                opacity: 0.4;
+            }
+            100%
+            {
+                opacity: 1;
+            }
         }
 
-        .site-error-message {
-            font-size: 0.9rem;
-            color: var(--site-text);
+        .site-error-message
+        {
+            font-size: 0.875rem;
+            color: var(--panel-text);
             opacity: 0.72;
-            line-height: 1.55;
+            line-height: 1.5;
             text-align: center;
             max-width: 20rem;
+            word-break: break-word;
         }
 
         /* FOOTER */
 
-        footer {
+        footer
+        {
             grid-row: 3;
+            min-width: 0;
             position: relative;
             display: flex;
             flex-direction: column;
@@ -709,7 +1159,8 @@ foreach ($activeModules as $name) {
             pointer-events: none;
         }
 
-        footer .legal {
+        footer .legal
+        {
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -721,11 +1172,14 @@ foreach ($activeModules as $name) {
             font-family: var(--site-font-family);
         }
 
-        footer .legal .copyright {
-            margin-bottom: 0.3rem;
+        footer .legal
+        {
+            row-gap: 0.375rem;
+            line-height: 1.4;
         }
 
-        footer .legal .legal-attribution a {
+        footer .legal .legal-attribution a
+        {
             color: inherit;
             text-decoration: none;
             padding-bottom: 0.125rem;
@@ -733,7 +1187,8 @@ foreach ($activeModules as $name) {
             pointer-events: auto;
         }
 
-        footer .legal .legal-attribution a:hover {
+        footer .legal .legal-attribution a:hover
+        {
             color: var(--site-accent);
             text-shadow: 0 0 6px var(--site-accent);
             background-image: repeating-linear-gradient(
@@ -748,48 +1203,59 @@ foreach ($activeModules as $name) {
 
         /* MOBILE */
 
-        @media (max-width: 540px) {
-            header .brand h1 { font-size: 1.45rem; }
+        @media (max-width: 540px)
+        {
+            header .brand h1
+            {
+                font-size: 1.45rem;
+            }
         }
 
         /* NO-JS */
 
-        /* Hidden by default. The <noscript> block below overrides to
-           display: flex when JS is disabled. */
-        .no-js-backdrop { display: none; }
+        .no-js-backdrop
+        {
+            display: none;
+        }
 
-        /* Reduced motion. Stops continuous animations for users who set
-        the OS preference. State transitions still occur, just instantly. */
-        @media (prefers-reduced-motion: reduce) {
-            #siteLoader.loader-wave .site-loader-pixel,
-            .site-error-pixel.on {
+        /* REDUCED MOTION */
+
+        @media (prefers-reduced-motion: reduce)
+        {
+            #siteLoader.site-loader-wave .site-loader-pixel, .core-pixels-cell.is-on
+            {
                 animation: none;
             }
-            #siteLoader,
-            .site-loader-pixel,
-            .site-error-pixel {
+
+            #siteLoader, .site-loader-pixel, .core-pixels-cell
+            {
                 transition-duration: 0.01ms !important;
+            }
+
+            .site-crt-reveal
+            {
+                transition: none;
+            }
+
+            .site-crt, .site-crt::before
+            {
+                animation: none;
             }
         }
     </style>
 
-    <!-- No-JS fallback. Only runs when JavaScript is disabled; the
-         browser ignores this entire block when JS is on. Hides the
-         loader (which never receives .hidden) and shows the fallback
-         card. Structure mirrors the site card pattern and the
-         siteShowError overlay.
-
-         The pixel grid dimensions and filled cells are generated from
-         data/site.json -> pixelPattern by the PHP above. Change the
-         pattern once, both the runtime error overlay and this no-JS
-         card follow. -->
+    <!-- Server-rendered fallback artwork. -->
     <noscript>
         <style>
-            #siteLoader { display: none !important; }
+            #siteLoader
+            {
+                display: none !important;
+            }
 
             /* BACKDROP */
 
-            .no-js-backdrop {
+            .no-js-backdrop
+            {
                 position: fixed;
                 inset: 0;
                 z-index: 9999;
@@ -803,12 +1269,14 @@ foreach ($activeModules as $name) {
 
             /* CARD */
 
-            .no-js-card {
+            .no-js-card
+            {
                 width: 100%;
                 max-width: 22rem;
             }
 
-            .no-js-card .core-panel-content {
+            .no-js-card .core-panel-content
+            {
                 padding: 1.5rem 1rem;
                 display: flex;
                 flex-direction: column;
@@ -818,46 +1286,51 @@ foreach ($activeModules as $name) {
 
             /* CANVAS */
 
-            .no-js-canvas {
+            .no-js-canvas
+            {
+                position: relative;
                 width: 10rem;
                 height: 10rem;
                 border: 1px solid var(--panel-border);
                 border-radius: 0.125rem;
-                background: rgba(15, 15, 15, 0.92);
+                background: rgba(var(--panel-bg-rgb), 0.92);
                 display: flex;
                 align-items: center;
                 justify-content: center;
-            }
-            .panel-light .no-js-canvas {
-                background: rgba(255, 255, 255, 0.95);
+                overflow: hidden;
             }
 
-            .no-js-pixel-grid {
+            .no-js-pixel-grid
+            {
                 display: grid;
                 grid-template-columns: repeat(<?php echo (int) $pixelCols; ?>, 1rem);
                 grid-template-rows: repeat(<?php echo (int) $pixelRows; ?>, 1rem);
                 gap: 0;
             }
 
-            .no-js-pixel-cell {
+            .no-js-pixel-cell
+            {
                 width: 1rem;
                 height: 1rem;
                 background: transparent;
             }
 
-            .no-js-pixel-cell[data-filled] {
+            .no-js-pixel-cell[data-filled]
+            {
                 background: var(--site-fg);
             }
 
             /* MESSAGE */
 
-            .no-js-message {
+            .no-js-message
+            {
                 text-align: center;
                 max-width: 20rem;
                 color: var(--panel-text);
             }
 
-            .no-js-headline {
+            .no-js-headline
+            {
                 font-size: 1.2rem;
                 font-weight: 400;
                 letter-spacing: 0.04em;
@@ -866,12 +1339,14 @@ foreach ($activeModules as $name) {
                 color: var(--panel-text);
             }
 
-            .no-js-accent {
+            .no-js-accent
+            {
                 color: var(--panel-accent);
                 font-weight: 600;
             }
 
-            .no-js-body {
+            .no-js-body
+            {
                 font-size: 0.9rem;
                 opacity: 0.72;
                 line-height: 1.55;
@@ -879,11 +1354,13 @@ foreach ($activeModules as $name) {
                 margin: 0;
             }
 
-            .no-js-body + .no-js-body {
+            .no-js-body + .no-js-body
+            {
                 margin-top: 0.5rem;
             }
 
-            .no-js-body a {
+            .no-js-body a
+            {
                 color: var(--panel-accent);
                 text-decoration: none;
                 padding-bottom: 0.125rem;
@@ -897,37 +1374,27 @@ foreach ($activeModules as $name) {
                 background-repeat: repeat-x;
             }
 
-            .no-js-body a:hover {
+            .no-js-body a:hover
+            {
                 text-shadow: 0 0 6px var(--panel-accent);
             }
         </style>
     </noscript>
 </head>
 <body class="site-dark">
-
-    <!-- No-JS fallback. First child of body so screen readers and
-         text-only clients hit it before the empty shells.
-         Replace "YourEmail" below with your contact. setup.sh replaces
-         it with an entity-encoded form (&#64;, &#46;) that defeats
-         scrapers that grep for plaintext; manual replacement with a
-         plain address works but is not obfuscated. -->
     <div class="no-js-backdrop">
         <div class="core-panel panel-dark no-js-card">
             <div class="core-panel-content">
 
                 <!-- TITLE -->
                 <div class="site-dashed-label" aria-hidden="true">Notice</div>
-
-                <!-- CANVAS. Cells are generated from data/site.json
-                     pixelPattern by the PHP above. Changing the
-                     pattern in that file updates both this card and
-                     the runtime error overlay. -->
                 <div class="no-js-canvas" aria-hidden="true">
                     <div class="no-js-pixel-grid">
 <?php foreach ($pixelPattern as $bit): ?>
                         <div class="no-js-pixel-cell"<?php echo $bit ? ' data-filled' : ''; ?>></div>
 <?php endforeach; ?>
                     </div>
+                    <div class="site-crt" aria-hidden="true"></div>
                 </div>
 
                 <!-- DIVIDER -->
@@ -952,59 +1419,136 @@ foreach ($activeModules as $name) {
     </div>
 
 <?php
-/**
- * Inline module data. Each JSON file is emitted as:
- *   <script type="application/json" id="data-{id}">...</script>
- *
- * IDs derived from urlToInlineId() in core/utils.js:
- *   /data/site.json             -> data-site
- *   /data/modules.json          -> data-modules
- *   /data/card.json             -> data-card
- *   /data/blog.json             -> data-blog
- *   /data/blog/about.json       -> data-blog-about
- *
- * Core data (site.json, modules.json) is always inlined. Per-module
- * data is inlined only when the module is listed in data/modules.json.
- * Missing files are skipped silently. The {year} placeholder is
- * replaced at request time.
- */
+/* INLINE DATA */
 
-/* INLINE HELPER
-   Emits one inline <script> tag for a JSON file. No-op if missing.
-   camelCase to match the JS side (urlToInlineId) and the other PHP
-   helper in this file (computePixelLayout). */
-function inlineJson($path, $id) {
-    if (!is_readable($path)) return;
-    $raw = file_get_contents($path);
-    $raw = str_replace('{year}', date('Y'), $raw);
-    $raw = str_replace('</', '<\/', $raw);
+/**
+ * Inline validated JSON with single-pass placeholder replacement.
+ * Placeholder values must be JSON-safe in the source context.
+ * Unreadable or invalid data is omitted.
+ *
+ * @param string $path - JSON file path.
+ * @param string $id - Inline script identifier.
+ * @param array<string, string> $placeholders - Token map.
+ */
+function inlineJSON(string $path, string $id, array $placeholders): void
+{
+    $raw = @file_get_contents($path);
+
+    if ($raw === false)
+    {
+        return;
+    }
+
+    if ($placeholders)
+    {
+        $raw = strtr($raw, $placeholders);
+    }
+
+    try
+    {
+        $data = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+
+        // Escape HTML-sensitive characters in inline JSON.
+        $json = json_encode(
+            $data,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS |
+            JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES |
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
+    }
+    catch (\JsonException)
+    {
+        error_log('[pixelian] Invalid JSON: ' . $path);
+        return;
+    }
+
     echo '<script type="application/json" id="data-'
-    . htmlspecialchars($id, ENT_QUOTES)
-    . '">' . $raw . '</script>' . "\n";
+        . htmlspecialchars(
+            $id,
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        )
+        . '">' . $json . '</script>' . "\n";
 }
 
-/* CORE DATA - always inlined */
-inlineJson(__DIR__ . '/data/site.json',    'site');
-inlineJson(__DIR__ . '/data/modules.json', 'modules');
 
-/* MODULE DATA - inline for each active module
-   Flat:   data/<name>.json      -> data-<name>
-   Subdir: data/<name>/*.json    -> data-<name>-<basename> */
-foreach ($activeModules as $name) {
-    inlineJson(__DIR__ . '/data/' . $name . '.json', $name);
+/**
+ * Inline module placeholders for client-side replacement.
+ * Invalid placeholder data is logged and omitted.
+ *
+ * @param string $name - Module name.
+ * @param array<string, string> $placeholders - Token map.
+ */
+function inlinePlaceholderMap(string $name, array $placeholders): void
+{
+    try
+    {
+        $json = json_encode(
+            $placeholders,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS |
+            JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES |
+            JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
+        );
+    }
+    catch (\JsonException)
+    {
+        error_log('[pixelian] Invalid placeholders: ' . $name);
+        return;
+    }
+
+    echo '<script type="application/json" id="data-'
+        . htmlspecialchars(
+            $name . '-placeholders',
+            ENT_QUOTES | ENT_SUBSTITUTE,
+            'UTF-8'
+        )
+        . '">' . $json . '</script>' . "\n";
+}
+
+/* CORE DATA */
+
+// Site settings shared by both screens.
+inlineJSON(__DIR__ . '/data/site.json', 'site', $basePlaceholders);
+
+// Module configuration for normal startup only.
+if (!$maintenanceEnabled)
+{
+    inlineJSON(__DIR__ . '/data/modules.json', 'modules', $basePlaceholders);
+}
+
+/* MODULE DATA */
+
+foreach ($activeModules as $name)
+{
+    // Core and global values take precedence over module values.
+    $placeholders = $basePlaceholders
+        + ($modulePlaceholders[$name] ?? []);
+
+    inlinePlaceholderMap($name, $placeholders);
+
+    inlineJSON(
+
+        __DIR__ . '/data/' . $name . '.json',
+        $name,
+        $placeholders
+    );
 
     $subdir = __DIR__ . '/data/' . $name;
-    if (is_dir($subdir)) {
-        foreach (glob($subdir . '/*.json') ?: [] as $file) {
+
+    if (is_dir($subdir))
+    {
+        foreach (glob($subdir . '/*.json') ?: [] as $file)
+        {
             $basename = basename($file, '.json');
-            inlineJson($file, $name . '-' . $basename);
+            inlineJSON(
+                $file,
+                $name . '-' . $basename,
+                $placeholders
+            );
         }
     }
 }
 ?>
-
-    <!-- HEADER. Brand starts hidden; app.js reveals it if site.json has
-         a title or tagline. -->
     <header>
         <div class="brand">
             <h1 style="display:none">YourProject</h1>
@@ -1013,58 +1557,113 @@ foreach ($activeModules as $name) {
     </header>
 
     <main>
-        <!-- MODULE. Panels mount here. -->
-        <div id="module" class="panel-dark">
-            <!-- Panels are inserted dynamically -->
-        </div>
+        <?php if ($maintenanceEnabled): ?>
+            <section id="maintenance" class="core-maintenance panel-dark" aria-labelledby="maintenanceTitle">
+                <div class="core-panel core-maintenance-card">
+                    <div class="core-panel-content">
+                        <h1 id="maintenanceTitle" class="site-dashed-label">Maintenance</h1>
 
-        <!-- LOADER -->
-        <div id="siteLoader" role="status" aria-label="Loading">
-            <div class="site-loader-pixels" id="siteLoaderPixels" aria-hidden="true"></div>
-        </div>
+                        <div id="maintenanceArtwork"></div>
+
+                        <div class="site-dashed-divider" aria-hidden="true"></div>
+
+                        <div class="core-maintenance-details">
+                            <p id="maintenanceStatus" role="status"></p>
+                            <p id="maintenanceCountdown" role="timer" aria-live="off" hidden></p>
+                            <p id="maintenanceMessage" hidden></p>
+                            <p id="maintenanceEstimate"></p>
+                            <p id="maintenanceOriginal" hidden></p>
+                        </div>
+
+                        <div id="maintenanceActions" hidden>
+                            <button type="button" id="maintenanceRefresh" class="core-button">
+                                Refresh now
+                            </button>
+                            <button type="button" id="maintenanceCancel" class="core-button" aria-label="Cancel automatic refresh" hidden>
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <script type="application/json" id="data-maintenance"><?=
+                json_encode(
+                    $maintenance,
+                    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+                        | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE
+                        | JSON_THROW_ON_ERROR
+                )
+            ?></script>
+
+        <?php else: ?>
+            <div id="module" class="panel-dark"></div>
+
+            <div id="siteLoader" role="status" aria-label="Loading">
+                <div class="site-loader-pixels" id="siteLoaderPixels" aria-hidden="true"></div>
+            </div>
+        <?php endif; ?>
     </main>
 
-    <!-- FOOTER. .taskbar mounts the taskbar; .legal is a fallback,
-         app.js replaces its content from site.json. The attribution
-         line ships as "Powered by Pixelian.dev" (unmodified tier);
-         switch to "Extends Pixelian.dev" if you edit a shipped code
-         file. See LICENSE section 2.d. -->
+    <?php foreach ($pixelPatterns as $name => $entry): ?>
+        <template id="core-pixels-template-<?= htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+            <div class="core-pixels-canvas" aria-hidden="true">
+                <div class="core-pixels-grid" style="grid-template-columns: repeat(<?= $entry['cols'] ?>, 1rem); grid-template-rows: repeat(<?= $entry['rows'] ?>, 1rem);">
+                    <?php foreach ($entry['pattern'] as $pixel): ?>
+                        <?php if ($pixel): ?>
+                            <span class="core-pixels-cell is-on" style="animation-delay: <?= mt_rand(0, 800) ?>ms"></span>
+                        <?php else: ?>
+                            <span class="core-pixels-cell"></span>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </div>
+                <div class="site-crt" aria-hidden="true"></div>
+            </div>
+        </template>
+    <?php endforeach; ?>
+
+    <!-- FOOTER -->
     <footer>
         <div class="taskbar"></div>
+
         <div class="legal">
-            <div class="copyright" style="display:none">&copy; <?php echo date('Y'); ?> YourProject&trade;</div>
-            <div class="legal-attribution" style="display:none">Powered by <a href="https://pixelian.dev" target="_blank" rel="noopener">Pixelian.dev</a></div>
+            <button id="privacySettings" class="core-privacy-link" type="button" aria-haspopup="dialog" hidden>
+                <span class="core-privacy-label">Privacy</span>
+            </button>
+
+            <div class="copyright" style="display:none">
+                © <?php echo date('Y'); ?> YourProject
+            </div>
+
+            <div class="legal-attribution" style="display:none">
+                Powered by
+                <a href="https://pixelian.dev" target="_blank" rel="noopener">Pixelian.dev</a>
+            </div>
         </div>
     </footer>
 
+    <script type="module" src="/js/core/privacy.js"></script>
+
     <script>
         /**
-         * Pre-module boot: SITE_CONFIG, initial theme, loader animation,
-         * URL error detection, and the fallback error overlay used only
-         * when js/app.js fails to load.
-         *
-         * On ?error=NNN: sets window._urlErrorCode, hides the loader,
-         * and returns early. app.js reads the flag after boot, shows the
-         * ErrorDialog panel, then strips the query param.
-         *
-         * The overlay functions below have no module dependency. They
-         * exist for the case where app.js itself never runs.
+         * Client startup before module initialization.
+         * Fallback errors require no module dependencies.
          */
-
-        (function() {
+        (function()
+        {
             'use strict';
 
             /* SITE CONFIG */
 
-            const SITE_CONFIG = {
+            const SITE_CONFIG =
+            {
                 brandLogo: 'YourProject',
                 brandName: 'YourProject',
                 tagline: 'YourTagline',
                 enableSiteLoader: true,
-
                 pixelPatterns: <?php echo json_encode((object) $pixelPatterns); ?>,
-
-                errorMessages: {
+                errorMessages:
+                {
                     '400': 'Bad request. Please check the URL and try again.',
                     '401': 'Unauthorized. You need to log in to access this page.',
                     '403': 'Forbidden. You don\u2019t have permission to view this resource.',
@@ -1074,13 +1673,6 @@ foreach ($activeModules as $name) {
                     '500': 'Internal server error. Something went wrong on our end.'
                 },
                 errorContainer: 'main',
-
-                /* Boot loader animation. Number of pixels in the
-                   horizontal row that pulses while the page loads.
-                   Derived from $pixelCols at request time so the
-                   loader, brand underline, and pattern width always
-                   match. Floored at 3 so a very narrow pattern still
-                   reads as a horizontal row. */
                 loaderPixelCount: <?php echo max(3, (int) $pixelCols); ?>
             };
 
@@ -1090,7 +1682,11 @@ foreach ($activeModules as $name) {
             window._hasUrlError = false;
             window._urlErrorCode = null;
 
-            window._onAppLoadError = function () {
+            /**
+             * Display the URL error or default to error 500.
+             */
+            window._onAppLoadError = function ()
+            {
                 siteShowErrorByCode(window._urlErrorCode || '500');
             };
 
@@ -1098,11 +1694,15 @@ foreach ($activeModules as $name) {
 
             const siteLoader = document.getElementById('siteLoader');
             const siteLoaderPixelsContainer = document.getElementById('siteLoaderPixels');
-            const siteLoaderPixels = [];
+            const siteLoaderPixels =
+            [
+            ];
 
-            if (SITE_CONFIG.enableSiteLoader) {
+            if (SITE_CONFIG.enableSiteLoader && siteLoaderPixelsContainer)
+            {
                 const fragment = document.createDocumentFragment();
-                for (let i = 0; i < SITE_CONFIG.loaderPixelCount; i++) {
+                for (let i = 0; i < SITE_CONFIG.loaderPixelCount; i++)
+                {
                     const pixel = document.createElement('div');
                     pixel.className = 'site-loader-pixel';
                     pixel.dataset.index = i;
@@ -1114,35 +1714,29 @@ foreach ($activeModules as $name) {
 
             /* ERROR OVERLAY */
 
-            /* Only fires when js/app.js fails to load. */
-
             /**
-             * Build and mount the fallback overlay. Structure mirrors the
-             * site card pattern: canvas (pixel pattern + badge) ->
-             * divider -> message, wrapped in .core-panel for the frame.
+             * Fallback error card independent of module loading.
+             * Replace the existing overlay and hide the loader.
              *
-             * @param {HTMLElement} container - SITE_CONFIG.errorContainer.
-             * @param {string|number} code - Shown as badge label.
-             * @param {string} message - Body text below the divider.
+             * @param {HTMLElement|null} container - Target.
+             * @param {string|number} code - Error code.
+             * @param {string} message - Error message.
              */
-            function siteShowError(container, code, message) {
+            function siteShowError(container, code, message)
+            {
                 if (!container) return;
                 const existing = container.querySelector('.site-error');
                 if (existing) existing.remove();
 
-                for (const child of container.children) {
+                for (const child of container.children)
+                {
                     if (!child.classList.contains('site-error')) child.style.display = 'none';
                 }
 
                 const themeWidget = document.getElementById('themeSelector');
                 if (themeWidget) themeWidget.remove();
-                const windowTaskbar = document.getElementById('windowTaskbar');
-                if (windowTaskbar) windowTaskbar.remove();
-
-                const errorConfig = SITE_CONFIG.pixelPatterns.error || SITE_CONFIG.pixelPatterns.default;
-                const pattern = errorConfig.pattern;
-                const cols = errorConfig.cols;
-                const rows = errorConfig.rows;
+                const taskbar = document.getElementById('taskbar');
+                if (taskbar) taskbar.remove();
 
                 const overlay = document.createElement('div');
                 overlay.className = 'site-error';
@@ -1159,25 +1753,13 @@ foreach ($activeModules as $name) {
                 badgeEl.textContent = 'Error ' + String(code);
                 content.appendChild(badgeEl);
 
-                const canvas = document.createElement('div');
-                canvas.className = 'site-error-canvas';
-                canvas.setAttribute('aria-hidden', 'true');
+                const template = document.getElementById('core-pixels-template-error')
+                    ?? document.getElementById('core-pixels-template-default');
 
-                const grid = document.createElement('div');
-                grid.className = 'site-error-grid';
-                grid.style.gridTemplateColumns = `repeat(${cols}, 1rem)`;
-                grid.style.gridTemplateRows = `repeat(${rows}, 1rem)`;
-
-                for (let i = 0; i < pattern.length; i++) {
-                    const pixel = document.createElement('div');
-                    pixel.className = 'site-error-pixel' + (pattern[i] ? ' on' : '');
-                    if (pattern[i]) {
-                        pixel.style.animationDelay = (Math.random() * 0.8) + 's';
-                    }
-                    grid.appendChild(pixel);
+                if (template?.content.firstElementChild)
+                {
+                    content.appendChild(template.content.firstElementChild.cloneNode(true));
                 }
-                canvas.appendChild(grid);
-                content.appendChild(canvas);
 
                 const dividerEl = document.createElement('span');
                 dividerEl.className = 'site-dashed-divider';
@@ -1191,14 +1773,16 @@ foreach ($activeModules as $name) {
                 card.appendChild(content);
                 overlay.appendChild(card);
                 container.appendChild(overlay);
-                if (siteLoader) siteLoader.classList.add('hidden');
+                if (siteLoader) siteLoader.classList.add('is-hidden');
             }
 
             /**
-             * Resolve the message by code and delegate to siteShowError.
-             * @param {string|number} code
+             * Resolve the error message with a generic fallback.
+             *
+             * @param {string|number} code - Error code.
              */
-            function siteShowErrorByCode(code) {
+            function siteShowErrorByCode(code)
+            {
                 const container = document.querySelector(SITE_CONFIG.errorContainer);
                 const message = SITE_CONFIG.errorMessages[code] || 'An unexpected error occurred.';
                 siteShowError(container, code, message);
@@ -1209,23 +1793,46 @@ foreach ($activeModules as $name) {
 
             /* THEME */
 
-            (function siteApplyInitialTheme() {
-                const saved = localStorage.getItem('siteTheme');
-                const theme = saved || 'dark';
+            /**
+             * Restore the saved site theme when permitted.
+             * Fall back to dark when storage is unavailable.
+             */
+            (function siteApplyInitialTheme()
+            {
+                let theme = 'dark';
+
+                try
+                {
+                    const prefix = document.documentElement.dataset.storagePrefix;
+
+                    if (prefix && localStorage.getItem(`${prefix}appearance`) === '1')
+                    {
+                        theme = localStorage.getItem(`${prefix}siteTheme`) || 'dark';
+                    }
+                }
+                catch
+                {
+                    /* Default theme when storage is unavailable */
+                }
+
                 document.body.classList.remove('site-dark', 'site-light');
                 document.body.classList.add(theme === 'light' ? 'site-light' : 'site-dark');
             })();
 
             /**
-             * Keep <meta name="theme-color"> in sync with the saved site
-             * theme. Without this, the mobile browser chrome shows the
-             * wrong color when OS preference and saved theme disagree.
+             * Synchronize browser theme color with site appearance
+             * independently of the system theme preference.
              */
-            (function siteUpdateThemeColor() {
+            (function siteUpdateThemeColor()
+            {
                 const meta = document.querySelector('meta[name="theme-color"]');
                 if (!meta) return;
 
-                const applyThemeColor = () => {
+                /**
+                 * Read the active background for browser chrome.
+                 */
+                const applyThemeColor = () =>
+                {
                     const bg = getComputedStyle(document.body)
                         .getPropertyValue('--site-bg')
                         .trim();
@@ -1236,27 +1843,50 @@ foreach ($activeModules as $name) {
 
                 new MutationObserver(applyThemeColor).observe(document.body, {
                     attributes: true,
-                    attributeFilter: ['class'],
+                    attributeFilter:
+                    [
+                        'class'
+                    ],
                 });
             })();
 
             /* URL ERRORS */
 
             /**
-             * Detect ?error=NNN and set the boot flag. app.js reads it
-             * after boot and opens the ErrorDialog panel.
+             * URL error boot flag. app.js reads it after boot and opens the ErrorDialog panel.
+             * 
              * @returns {boolean} True when a code was found.
              */
-            function siteCheckErrorFromURL() {
+            function siteCheckErrorFromURL()
+            {
                 const params = new URLSearchParams(window.location.search);
                 const code = params.get('error');
-                if (code && SITE_CONFIG.errorMessages[code]) {
+                if (code && SITE_CONFIG.errorMessages[code])
+                {
                     window._urlErrorCode = code;
                     window._hasUrlError = true;
-                    if (siteLoader) siteLoader.classList.add('hidden');
+                    if (siteLoader) siteLoader.classList.add('is-hidden');
                     return true;
                 }
                 return false;
+            }
+
+            if (document.getElementById('maintenance'))
+            {
+                const siteElement = document.getElementById('data-site');
+                const site = siteElement ? JSON.parse(siteElement.textContent) : {};
+                const attribution = document.querySelector('.legal-attribution');
+
+                if (attribution && site.showAttribution !== false)
+                {
+                    if (typeof site.attribution === 'string')
+                    {
+                        attribution.innerHTML = site.attribution;
+                    }
+                    attribution.style.display = '';
+                }
+
+                return;
             }
 
             if (siteCheckErrorFromURL()) return;
@@ -1264,11 +1894,13 @@ foreach ($activeModules as $name) {
             /* LOADER PHASES */
 
             /**
-             * Parse a CSS time value to milliseconds.
-             * @param {string} value
-             * @returns {number}
+             * Convert CSS time values to milliseconds.
+             *
+             * @param {string} value - CSS time value.
+             * @returns {number} Delay in milliseconds.
              */
-            function siteLoaderParseDelay(value) {
+            function siteLoaderParseDelay(value)
+            {
                 if (!value) return 0;
                 value = value.trim();
                 if (value.endsWith('ms')) return parseFloat(value);
@@ -1277,57 +1909,70 @@ foreach ($activeModules as $name) {
             }
 
             /**
-             * Style each pixel after step * delay ms, in random order.
-             * @param {Function} styleFn
-             * @param {string} delayProp - CSS custom property name.
-             * @param {Function} [callback]
+             * Apply staggered pixel updates in randomized order.
+             * Invoke the callback after the final scheduled step.
+             *
+             * @param {Function} styleFn - Pixel update callback.
+             * @param {string} delayProp - CSS delay property.
+             * @param {Function} [callback] - Completion callback.
              */
-            function siteLoaderRunPixelSequence(styleFn, delayProp, callback) {
+            function siteLoaderRunPixelSequence(styleFn, delayProp, callback)
+            {
                 const order = Array.from({ length: SITE_CONFIG.loaderPixelCount }, (_, i) => i);
-                for (let i = order.length - 1; i > 0; i--) {
+                for (let i = order.length - 1; i > 0; i--)
+                {
                     const j = Math.floor(Math.random() * (i + 1));
                     [order[i], order[j]] = [order[j], order[i]];
                 }
                 const delay = siteLoaderParseDelay(
                     getComputedStyle(document.documentElement).getPropertyValue(delayProp)
                 );
-                order.forEach((idx, step) => {
+                order.forEach((idx, step) =>
+                {
                     setTimeout(() => styleFn(siteLoaderPixels[idx]), step * delay);
                 });
                 if (callback) setTimeout(callback, order.length * delay);
             }
 
             /**
-             * Phase 1: pixels fade in and scale up one by one in random order.
+             * Randomized pixel reveal before the wave phase.
              */
-            function siteLoaderPhaseAppear() {
+            function siteLoaderPhaseAppear()
+            {
                 siteLoaderRunPixelSequence(
-                    (pixel) => { pixel.style.opacity = '1'; pixel.style.transform = 'scale(1)'; },
+                    (pixel) =>
+                    {
+                        pixel.style.opacity = '1'; pixel.style.transform = 'scale(1)';
+                    },
                     '--site-loader-pixel-appear-delay',
                     () => siteLoaderPhaseWave()
                 );
             }
 
             /**
-             * Phase 2: staggered pulse.
+             * Staggered pixel wave while startup completes.
              */
-            function siteLoaderPhaseWave() {
+            function siteLoaderPhaseWave()
+            {
                 const waveStagger = parseFloat(getComputedStyle(document.documentElement)
                     .getPropertyValue('--site-loader-pixel-wave-stagger')) || 0.08;
-                for (let i = 0; i < siteLoaderPixels.length; i++) {
+                for (let i = 0; i < siteLoaderPixels.length; i++)
+                {
                     siteLoaderPixels[i].style.animationDelay = (i * waveStagger) + 's';
                 }
-                siteLoader.classList.add('loader-wave');
+                siteLoader.classList.add('site-loader-wave');
                 window._siteLoaderWaveStarted = true;
             }
 
             /**
-             * Phases 3 and 4: settle, hold, disappear. Dispatches
-             * loaderAnimationDone on window when complete.
+             * Settle and hide loader pixels.
+             * Dispatch loaderAnimationDone after the sequence.
              */
-            function siteLoaderPhaseSettleDisappear() {
-                siteLoader.classList.remove('loader-wave');
-                for (const pixel of siteLoaderPixels) {
+            function siteLoaderPhaseSettleDisappear()
+            {
+                siteLoader.classList.remove('site-loader-wave');
+                for (const pixel of siteLoaderPixels)
+                {
                     pixel.style.animationDelay = '0s';
                     pixel.style.transform = 'scale(1)';
                     pixel.style.opacity = '1';
@@ -1335,9 +1980,13 @@ foreach ($activeModules as $name) {
                 const endDelayStr = getComputedStyle(document.documentElement)
                     .getPropertyValue('--site-loader-end-delay').trim();
                 const endDelay = siteLoaderParseDelay(endDelayStr);
-                setTimeout(() => {
+                setTimeout(() =>
+                {
                     siteLoaderRunPixelSequence(
-                        (pixel) => { pixel.style.opacity = '0'; pixel.style.transform = 'scale(0.7)'; },
+                        (pixel) =>
+                        {
+                            pixel.style.opacity = '0'; pixel.style.transform = 'scale(0.7)';
+                        },
                         '--site-loader-pixel-disappear-delay',
                         () => window.dispatchEvent(new CustomEvent('loaderAnimationDone'))
                     );
@@ -1346,31 +1995,47 @@ foreach ($activeModules as $name) {
 
             /* BOOT */
 
-            if (SITE_CONFIG.enableSiteLoader) {
+            if (SITE_CONFIG.enableSiteLoader)
+            {
                 siteLoaderPhaseAppear();
                 Promise.all([
                     document.fonts.ready,
                     new Promise(resolve => window.addEventListener('load', resolve))
-                ]).then(() => {
-                    function siteLoaderCheckWaveAndProceed() {
-                        if (window._siteLoaderWaveStarted) {
+                ]).then(() =>
+                {
+                    /**
+                     * Allow the wave to run before settling.
+                     */
+                    function siteLoaderCheckWaveAndProceed()
+                    {
+                        if (window._siteLoaderWaveStarted)
+                        {
                             const minWaveTime = 600;
                             setTimeout(siteLoaderPhaseSettleDisappear, minWaveTime);
-                        } else {
+                        }
+                        else
+                        {
                             setTimeout(siteLoaderCheckWaveAndProceed, 50);
                         }
                     }
                     siteLoaderCheckWaveAndProceed();
                 });
-            } else {
-                if (siteLoader) {
+            }
+            else
+            {
+                if (siteLoader)
+                {
                     siteLoader.style.transition = 'none';
-                    siteLoader.classList.add('hidden');
+                    siteLoader.classList.add('is-hidden');
                 }
             }
         })();
     </script>
 
+<?php if ($maintenanceEnabled): ?>
+    <script type="module" src="/js/core/maintenance.js" onerror="window._onAppLoadError?.()"></script>
+<?php else: ?>
     <script type="module" src="/js/app.js" onerror="window._onAppLoadError?.()"></script>
+<?php endif; ?>
 </body>
 </html>

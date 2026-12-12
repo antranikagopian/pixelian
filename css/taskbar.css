@@ -1,256 +1,579 @@
 /**
- * Window taskbar. In-flow block inside the footer, transparent
- * container. Spacing in rem so it scales with browser font size.
- *
- * Desktop layout: window buttons and theme widget sit in a single flex
- * row, centered together as one group. No stretching, no auto-margins -
- * the pair stays tightly aligned regardless of button count.
- *
- * Mobile layout: buttons wrap into a grid above the theme widget, so
- * 10+ open panels wrap cleanly into rows instead of squeezing into a
- * single scrolling row.
- *
- * Button states:
- *   .is-open      - accent bg + border + text
- *   .is-minimized - neutral bg/border/text + accent bottom stripe
- *   .is-closed    - neutral (site-text color, default border)
- *
- * z-index 100 keeps the taskbar BELOW draggable windows (2000-4999).
+ * Taskbar window entries, group popups, and widget styles.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
  * @author Antranik Agopian <hello@antranik.dev>
  */
 
-footer .taskbar {
+/* CONTAINER */
+
+footer .taskbar
+{
     width: 100%;
     max-width: 62.5rem;
+    min-width: 0;
     display: flex;
     justify-content: center;
     pointer-events: auto;
 }
 
-#windowTaskbar {
+#taskbar, .core-taskbar-group-popup
+{
+    --taskbar-button-max-width: 14rem;
+    --taskbar-button-height: 2.5rem;
+    --taskbar-icon-size: 1rem;
+    --taskbar-scroll-width: 1.5rem;
+    --taskbar-button-gap: 0.625rem;
+    --taskbar-close-width: 1.75rem;
+}
+
+#taskbar
+{
     position: relative;
     display: flex;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
     justify-content: center;
     align-items: center;
     gap: 0.75rem;
-    background: transparent;
-    border: none;
+
+    background: var(--site-taskbar-bg);
+    border: 1px solid var(--site-taskbar-border);
+    border-radius: 0.75rem;
     box-shadow: none;
     padding: 0.5rem 0.75rem;
+
     z-index: 100;
-    width: 100%;
+    width: fit-content;
     max-width: 100%;
+    min-width: 0;
     min-height: 3.25rem;
     box-sizing: border-box;
     pointer-events: auto;
 }
 
-/* Slots. Both are inline flex groups that size to their content and
-   sit beside each other, centered by the parent's justify-content. */
-.taskbar-slot {
+/* SLOTS */
+
+.taskbar-slot
+{
     display: flex;
     align-items: center;
-    gap: 0.625rem;
-    flex: 0 0 auto;
     min-width: 0;
 }
 
-/* Window buttons. order: 1 puts them before the theme widget. */
-.taskbar-windows {
+.taskbar-windows
+{
     order: 1;
-    gap: 0.75rem;
-    /* Only overflow when there are actually many buttons - scrolling
-       kicks in above the natural row width. */
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 0.25rem;
+}
+
+.taskbar-windows[hidden]
+{
+    display: none;
+}
+
+.taskbar-widgets
+{
+    order: 2;
+    flex: 0 0 auto;
+    gap: 0.625rem;
+}
+
+/* SCROLLING */
+
+.taskbar-scroll
+{
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--taskbar-button-gap);
+
+    min-width: 0;
+    padding: 0.25rem;
+
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: thin;
-    padding: 4px;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.2s ease, visibility 0.2s ease;
+    scrollbar-width: none;
+    scroll-behavior: auto;
 }
 
-.taskbar-windows.taskbar-visible {
-    opacity: 1;
-    visibility: visible;
+.taskbar-scroll::-webkit-scrollbar
+{
+    display: none;
 }
 
-/* Widgets (theme selector, future widgets). order: 2 puts them after
-   the buttons so the pair reads as [buttons] [theme] left to right,
-   both centered together. */
-.taskbar-widgets {
-    order: 2;
-    gap: 0.625rem;
-}
-
-/* Buttons. Text is site-text by default. Accent color carries two
-   signals:
-   - Border + text + background: "this window is currently on screen" (open)
-   - White left stripe + accent treatment: "minimized" */
-.taskbar-button {
+.taskbar-scroll-button
+{
     display: inline-flex;
+    flex: 0 0 var(--taskbar-scroll-width);
     align-items: center;
     justify-content: center;
-    gap: 0.625rem;
-    height: 2.5rem;
-    padding: 0 1.125rem;
+
+    width: var(--taskbar-scroll-width);
+    height: var(--taskbar-button-height);
+    padding: 0;
     box-sizing: border-box;
+
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--site-radius-sm, 0.25rem);
+
+    color: var(--site-accent);
+    font-family: var(--site-font-family);
+    font-size: var(--taskbar-icon-size);
+    line-height: 1;
+    cursor: pointer;
+    outline: none;
+
+    transition: background 0.15s ease,
+                border-color 0.15s ease,
+                opacity 0.15s ease;
+}
+
+.taskbar-scroll-button[hidden]
+{
+    display: none;
+}
+
+.taskbar-scroll-button:not([aria-disabled="true"]):hover
+{
+    background: var(--site-button-hover);
+    border-color: var(--site-button-border);
+}
+
+.taskbar-scroll-button[aria-disabled="true"]
+{
+    opacity: 0.35;
+    cursor: default;
+}
+
+.taskbar-scroll-button:focus-visible
+{
+    outline: 2px dashed var(--site-button-focus);
+    outline-offset: 2px;
+}
+
+/* WINDOW ENTRIES */
+
+.taskbar-entry
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+
+    max-width: var(--taskbar-button-max-width);
+    height: var(--taskbar-button-height);
+    min-width: 0;
+    box-sizing: border-box;
+
     background: var(--site-button-bg);
     border: 1px solid var(--site-button-border);
     border-radius: var(--site-radius-sm, 0.25rem);
+
     color: var(--site-text);
+
+    transition: background 0.15s ease,
+                border-color 0.15s ease,
+                color 0.15s ease;
+}
+
+.taskbar-button
+{
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+
+    min-width: 0;
+    padding: 0 0.75rem;
+    box-sizing: border-box;
+
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+
+    color: inherit;
     font-family: var(--site-font-family);
     font-size: 0.9rem;
     font-weight: 500;
     line-height: 1;
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    position: relative;
     white-space: nowrap;
-    flex-shrink: 0;
+    cursor: pointer;
     outline: none;
 }
 
-.taskbar-button:hover {
-    background: var(--site-button-hover);
-    border-color: var(--site-accent);
+.taskbar-entry:has(> .taskbar-close:not([hidden])) > .taskbar-button
+{
+    padding-right: 0.25rem;
 }
 
-.taskbar-button:focus-visible {
-    outline: 2px dashed var(--site-button-focus);
-    outline-offset: 0.125rem;
+/* WINDOW STATES */
+
+.taskbar-entry:has(> .taskbar-button.is-open)
+{
+    border-color: var(--site-button-border);
 }
 
-.taskbar-button.is-open {
+.taskbar-entry:has(> .taskbar-button.is-open.is-focused)
+{
     background: var(--site-button-active);
     border-color: var(--site-accent);
     color: var(--site-accent);
 }
 
-.taskbar-button.is-minimized {
-    background: var(--site-button-bg);
-    border-color: var(--site-button-border);
-    color: var(--site-text);
-    box-shadow: inset 0 -0.1875rem 0 var(--site-accent);
+.taskbar-entry:has(> .taskbar-button.is-minimized)
+{
+    background: transparent;
+    border-style: dashed;
+    border-color: rgba(var(--site-text-rgb), 0.45);
+    color: rgba(var(--site-text-rgb), 0.7);
 }
 
-.taskbar-button.is-minimized:hover {
+.taskbar-entry:not(:has(> .taskbar-button.is-open.is-focused, > .core-taskbar-group-button.is-expanded)):hover
+{
     background: var(--site-button-hover);
     border-color: var(--site-accent);
 }
 
-.taskbar-button-icon {
-    font-size: 1rem;
-    color: var(--site-accent);
-    width: 1em;
-    text-align: center;
-    flex-shrink: 0;
+/* BUTTON CONTENT */
+
+.taskbar-button-icon
+{
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
+
+    width: 1em;
+    font-size: var(--taskbar-icon-size);
     line-height: 1;
+    text-align: center;
+    color: var(--site-accent);
 }
 
-.taskbar-button-label {
+.taskbar-button.is-focused .taskbar-button-icon
+{
+    color: inherit;
+}
+
+.taskbar-button.is-minimized .taskbar-button-icon
+{
+    color: rgba(var(--site-text-rgb), 0.6);
+}
+
+.taskbar-button-icon svg, .taskbar-scroll-button svg, .taskbar-close svg
+{
+    display: block;
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+}
+
+.taskbar-button-label
+{
+    min-width: 0;
     font-weight: 500;
     line-height: 1;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-/* Mobile (<=600px): centered grid. Every taskbar child (window button
-   or theme widget) is a peer cell in one grid. `display: contents` on
-   the slot wrappers flattens them so their children become direct grid
-   items of #windowTaskbar. This is what allows buttons + theme to
-   share equal grid tracks and center as one group - without it, the
-   buttons sit inside one flex cell and wrap internally, producing
-   1-button-per-row on narrow viewports.
+/* CLOSE CONTROL */
 
-   The `#windowTaskbar ` prefix on every selector is deliberate: old
-   `.taskbar-windows.taskbar-visible { display: flex; }` is 0,2,0, and
-   only a 0,3,0 selector (like `#windowTaskbar .taskbar-windows.taskbar-visible`)
-   reliably beats it regardless of source order. Do not shorten these
-   selectors. */
-@media (max-width: 600px) {
-    #windowTaskbar {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(3rem, 7rem));
-        justify-content: center;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.5rem 0.75rem;
+.taskbar-close
+{
+    display: inline-flex;
+    flex: 0 0 var(--taskbar-close-width);
+    align-items: center;
+    justify-content: center;
+
+    width: var(--taskbar-close-width);
+    padding: 0;
+    box-sizing: border-box;
+
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+
+    color: rgba(var(--site-text-rgb), 0.6);
+    font-family: inherit;
+    font-size: 0.75rem;
+    line-height: 1;
+    cursor: pointer;
+    outline: none;
+
+    transition: background 0.15s ease,
+                color 0.15s ease;
+}
+
+.taskbar-close[hidden]
+{
+    display: none;
+}
+
+.taskbar-close:hover
+{
+    background: var(--site-button-hover);
+    color: var(--site-text);
+}
+
+/* WINDOW GROUPS */
+
+.core-taskbar-group-count
+{
+    flex: 0 0 auto;
+    padding: 0.125rem 0.25rem;
+    border: 1px solid var(--site-button-border);
+    border-radius: var(--site-radius-sm, 0.25rem);
+    font-size: var(--fs-ui-xs, 0.6875rem);
+    font-variant-numeric: tabular-nums;
+}
+
+.core-taskbar-group-indicator
+{
+    flex: 0 0 auto;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-right: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+    transform: rotate(-135deg);
+}
+
+.core-taskbar-group-button.is-expanded .core-taskbar-group-indicator
+{
+    transform: rotate(45deg);
+}
+
+.core-taskbar-group-button.is-closed, .core-taskbar-group-list .taskbar-button.is-closed
+{
+    color: rgba(var(--site-text-rgb), 0.7);
+}
+
+.core-taskbar-group:has(> .core-taskbar-group-button.is-expanded)
+{
+    background: var(--site-button-active);
+    border-color: var(--site-accent);
+    border-style: solid;
+    color: var(--site-accent);
+}
+
+.core-taskbar-group-button.is-expanded, .core-taskbar-group-button.is-expanded .taskbar-button-icon
+{
+    color: var(--site-accent);
+}
+
+.core-taskbar-group-popup
+{
+    position: fixed;
+    z-index: 5000;
+    display: flex;
+    flex-direction: column;
+    width: min(20rem, calc(100% - 1rem));
+    max-height: min(22rem, 50dvh, var(--core-taskbar-group-space, 50dvh));
+    box-sizing: border-box;
+    overflow: hidden;
+    color: var(--site-text);
+    background: var(--site-taskbar-popup-bg);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    border: 1px solid var(--site-button-border);
+    border-radius: var(--site-radius-md, 0.375rem);
+    box-shadow: var(--site-taskbar-popup-shadow);
+    font-family: var(--site-font-family);
+    pointer-events: auto;
+}
+
+.core-taskbar-group-popup[hidden]
+{
+    display: none;
+}
+
+.core-taskbar-group-header
+{
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--site-button-border);
+}
+
+.core-taskbar-group-heading
+{
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--site-accent);
+    opacity: 0.7;
+    font-size: var(--fs-ui-sm, 0.75rem);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.core-taskbar-group-close
+{
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.375rem 0.5rem;
+    background: var(--site-button-bg);
+    border: 1px solid var(--site-button-border);
+    border-radius: var(--site-radius-sm, 0.25rem);
+    color: var(--site-text);
+    font-family: inherit;
+    font-size: var(--fs-ui-xs, 0.6875rem);
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+}
+
+.core-taskbar-group-close[hidden]
+{
+    display: none;
+}
+
+.core-taskbar-group-close:hover
+{
+    background: var(--site-button-hover);
+    border-color: var(--site-accent);
+}
+
+.core-taskbar-group-close .taskbar-button-icon
+{
+    color: inherit;
+}
+
+.core-taskbar-group-list
+{
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-height: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.core-taskbar-group-list .taskbar-entry
+{
+    width: 100%;
+    max-width: none;
+}
+
+.core-taskbar-group-list .taskbar-button
+{
+    justify-content: flex-start;
+    text-align: left;
+}
+
+/* FOCUS STATES */
+
+.taskbar-button:focus-visible, .taskbar-close:focus-visible, .core-taskbar-group-close:focus-visible
+{
+    outline: 2px dashed var(--site-button-focus);
+    outline-offset: -2px;
+}
+
+/* MOBILE */
+
+@media (max-width: 600px)
+{
+    footer .taskbar
+    {
+        width: calc(100% + 2rem);
+        max-width: calc(100% + 2rem);
+    }
+
+    #taskbar, .core-taskbar-group-popup
+    {
+        --taskbar-button-max-width: 9rem;
+        --taskbar-button-height: 2rem;
+        --taskbar-icon-size: 0.85rem;
+        --taskbar-scroll-width: 1.25rem;
+        --taskbar-button-gap: 0.375rem;
+        --taskbar-close-width: 1.5rem;
+    }
+
+    #taskbar
+    {
+        gap: 0.375rem;
+        padding: 0.25rem;
         min-height: 3rem;
     }
 
-    /* Flatten the slot wrappers. #windowTaskbar prefix forces 0,3,0 on
-       the .taskbar-visible variant so it cannot lose to leftover
-       `display: flex` rules from the previous mobile layout. */
-    #windowTaskbar .taskbar-windows,
-    #windowTaskbar .taskbar-windows.taskbar-visible,
-    #windowTaskbar .taskbar-widgets {
-        display: contents;
-        /* Belt and suspenders: neutralise old flex properties in case
-           any survive on a wrapper somewhere. Harmless when they are
-           already no-ops (display: contents generates no box, so flex
-           properties on the wrapper have no effect on layout anyway). */
-        flex: initial;
-        flex-wrap: initial;
-        flex-direction: initial;
-        min-width: initial;
-        max-height: initial;
-        overflow: visible;
-        order: initial;
-        align-self: initial;
+    #taskbar .taskbar-button, .core-taskbar-group-popup .taskbar-button
+    {
+        padding: 0 0.5rem;
+        font-size: 0.75rem;
+        gap: 0.25rem;
+    }
+
+    #taskbar .taskbar-entry:has(> .taskbar-close:not([hidden])) > .taskbar-button, .core-taskbar-group-popup .taskbar-entry:has(> .taskbar-close:not([hidden])) > .taskbar-button
+    {
+        padding-right: 0.125rem;
+    }
+
+    #taskbar #themeSelector
+    {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+    }
+
+    #taskbar .theme-trigger-btn
+    {
+        width: var(--taskbar-button-height);
+        height: var(--taskbar-button-height);
         padding: 0;
-        margin: 0;
+        gap: 0;
+        box-sizing: border-box;
     }
 
-    /* Reading order: buttons then theme, matching desktop. DOM order is
-       buttons-then-widgets (slotOrder in TaskbarManager), so the flip
-       has to happen via `order`. */
-    #windowTaskbar .taskbar-button { order: 1; }
-    #windowTaskbar #themeSelector  { order: 2; }
-
-    /* Button visual - sized by the grid track, stretched to fill it.
-       overflow: hidden + ellipsis on the label handle a truncated
-       window name in a narrow cell without breaking the grid track. */
-    #windowTaskbar .taskbar-button {
-        height: 2rem;
-        padding: 0 0.5rem;
-        font-size: 0.75rem;
-        gap: 0.25rem;
-        min-width: 0;
-        overflow: hidden;
+    #taskbar .theme-trigger-btn > i
+    {
+        font-size: var(--taskbar-icon-size);
     }
 
-    #windowTaskbar .taskbar-button-icon {
-        font-size: 0.85rem;
+    #taskbar .theme-trigger-label
+    {
+        display: none;
+    }
+}
+
+/* NARROW SCREENS */
+
+@media (max-width: 375px)
+{
+    #taskbar
+    {
+        --taskbar-button-max-width: 8rem;
     }
 
-    #windowTaskbar .taskbar-button-label {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        min-width: 0;
+    #taskbar .taskbar-button
+    {
+        padding: 0 0.375rem;
     }
+}
 
-    /* Theme widget - stretches to fill its grid cell so it reads at the
-       same visual weight as a button. */
-    #windowTaskbar #themeSelector {
-        width: 100%;
-        min-width: 0;
-    }
+/* REDUCED MOTION */
 
-    #windowTaskbar .theme-trigger-btn {
-        width: 100%;
-        height: 2rem;
-        padding: 0 0.5rem;
-        font-size: 0.75rem;
-        gap: 0.25rem;
-    }
-
-    #windowTaskbar .theme-trigger-btn > i {
-        font-size: 0.85rem;
+@media (prefers-reduced-motion: reduce)
+{
+    .taskbar-entry, .taskbar-button, .taskbar-close, .taskbar-scroll-button
+    {
+        transition: none;
     }
 }

@@ -1,10 +1,7 @@
-# Normalize line endings to LF on every commit, regardless of the
-# developer's OS. This is what keeps the repo consistent when Windows
-# developers contribute.
-
+# DEFAULT LINE ENDINGS
 * text=auto eol=lf
 
-# Binary files - never attempt line-ending conversion or diff as text
+# BINARY FILES
 *.png    binary
 *.jpg    binary
 *.jpeg   binary
@@ -13,7 +10,6 @@
 *.avif   binary
 *.heic   binary
 *.ico    binary
-*.svg    text
 *.woff   binary
 *.woff2  binary
 *.ttf    binary
@@ -29,7 +25,7 @@
 *.psd    binary
 *.ai     binary
 
-# Explicit text types (markdown, source, configs, manifests)
+# TEXT FILES
 *.md           text eol=lf
 *.markdown     text eol=lf
 *.js           text eol=lf
@@ -43,11 +39,15 @@
 *.conf         text eol=lf
 *.sh           text eol=lf
 *.map          text eol=lf
+*.svg          text eol=lf
+*.yml          text eol=lf
+*.yaml         text eol=lf
 
-# Linguist overrides - tell GitHub these are not "vendored"
+# GITHUB LINGUIST
 *.css  linguist-vendored=false
 *.js   linguist-vendored=false
+*.mjs  linguist-vendored=false
 
-# Exclude docs from GitHub's language stats so the repo shows
-# primarily JS/PHP/CSS
-*.md  linguist-documentation
+# DOCUMENTATION FILES
+*.md        linguist-documentation
+*.markdown  linguist-documentation
