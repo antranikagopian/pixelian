@@ -87,18 +87,32 @@ function normalizePixelPatterns($raw): array
 }
 
 
-/* CORE VERSION */
+/* CORE METADATA */
 
 $coreConfigPath = __DIR__ . '/js/core/config.js';
 $coreVersion = '0.0.0';
+$coreBuildDate = '';
 
 if (is_readable($coreConfigPath))
 {
     $raw = @file_get_contents($coreConfigPath);
 
-    if ($raw !== false && preg_match('/CORE_VERSION\s*=\s*[\'"]([^\'"]+)[\'"]/', $raw, $matches))
+    if ($raw !== false)
     {
-        $coreVersion = $matches[1];
+        if (preg_match('/CORE_VERSION\s*=\s*[\'"]([^\'"]+)[\'"]/', $raw, $matches))
+        {
+            $coreVersion = $matches[1];
+        }
+
+        if (preg_match('/CORE_BUILD_DATE\s*=\s*[\'"](\d{8})[\'"]/', $raw, $matches))
+        {
+            $buildDate = $matches[1];
+
+            if (checkdate((int) substr($buildDate, 4, 2), (int) substr($buildDate, 6, 2), (int) substr($buildDate, 0, 4)))
+            {
+                $coreBuildDate = $buildDate;
+            }
+        }
     }
 }
 
@@ -111,6 +125,7 @@ $corePlaceholders = [
     '{pixelianName}' => $pixelianName,
     '{pixelianNameLower}' => strtolower($pixelianName),
     '{pixelianVersion}' => $coreVersion,
+    '{pixelianBuildDate}' => $coreBuildDate,
     '{year}' => date('Y'),
     '{nextYearDate}' => date('Ymd', $nextYearTimestamp),
     '{nextYearDateTime}' => date('YmdHis', $nextYearTimestamp)
@@ -157,6 +172,31 @@ if (is_readable($siteDataPath))
     }
 }
 
+// Resolve copyright independently of JavaScript initialization.
+$fallbackCopyright = $siteData['copyright'] ?? '&copy; {year} YourProject';
+
+if (!is_string($fallbackCopyright))
+{
+    $fallbackCopyright = '&copy; {year} YourProject';
+}
+
+$fallbackCopyright = trim(html_entity_decode(
+    strip_tags(strtr($fallbackCopyright, $basePlaceholders)),
+    ENT_QUOTES | ENT_HTML5,
+    'UTF-8'
+));
+
+/* STORAGE */
+
+$fallbackAttribution = $siteData['attribution'] ?? '';
+
+if (($siteData['showAttribution'] ?? true) === false || !is_string($fallbackAttribution))
+{
+    $fallbackAttribution = '';
+}
+
+$fallbackAttribution = trim(strtr($fallbackAttribution, $basePlaceholders));
+
 /* STORAGE */
 
 $storageId = $siteData['storageId'] ?? null;
@@ -189,13 +229,14 @@ $maintenance = [
 ];
 
 $maintenanceEnabled = $maintenance['enabled'];
+$siteSchemaValid = ($siteData['schemaVersion'] ?? null) === 3;
 
 if (($_GET['maintenanceStatus'] ?? null) === '1')
 {
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
 
-    if (($siteData['schemaVersion'] ?? null) !== 3)
+    if (!$siteSchemaValid)
     {
         http_response_code(503);
         echo '{}';
@@ -250,32 +291,6 @@ if ($raw !== false)
     }
 }
 
-foreach ($rawModules as $entry)
-{
-    if (!is_array($entry)) continue;
-
-    $name = $entry['name'] ?? null;
-    if (!is_string($name)) continue;
-
-    $rawPlaceholders = $entry['placeholders'] ?? null;
-    if (!is_array($rawPlaceholders)) continue;
-
-    $filtered = [];
-    foreach ($rawPlaceholders as $token => $value)
-    {
-        if (!is_string($token)) continue;
-        if (is_string($value) || is_numeric($value))
-        {
-            $filtered[$token] = strval($value);
-        }
-    }
-
-    if ($filtered)
-    {
-        $modulePlaceholders[$name] = $filtered;
-    }
-}
-
 /* ACTIVE MODULES */
 
 $activeModules = [];
@@ -300,6 +315,79 @@ foreach ($rawModules as $entry)
     }
 
     $activeModules[] = $name;
+
+    $rawPlaceholders = is_array($entry)
+        ? ($entry['placeholders'] ?? null)
+        : null;
+
+    if (!is_array($rawPlaceholders)) continue;
+
+    $filtered = [];
+
+    foreach ($rawPlaceholders as $token => $value)
+    {
+        if (!is_string($token)) continue;
+
+        if (is_string($value) || is_numeric($value))
+        {
+            $filtered[$token] = strval($value);
+        }
+    }
+
+    if ($filtered)
+    {
+        $modulePlaceholders[$name] = $filtered;
+    }
+}
+
+/* UPDATES */
+
+$updatesConfig = $siteData['updates'] ?? [];
+if (!is_array($updatesConfig)) $updatesConfig = [];
+
+$updates =
+[
+    'enabled' => ($updatesConfig['enabled'] ?? true) !== false,
+    'autoRefresh' => ($updatesConfig['autoRefresh'] ?? true) !== false
+];
+
+$assetPrefix = '';
+$deploymentFingerprint = null;
+
+if (($_SERVER['PIXELIAN_RELEASE_ASSETS'] ?? '') === '1' && is_file(__DIR__ . '/.build.json'))
+{
+    $release = basename(__DIR__);
+
+    if (preg_match('/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/D', $release))
+    {
+        $assetPrefix = '/_release/' . $release;
+        $deploymentFingerprint = hash('sha256', 'release:' . $release);
+    }
+}
+elseif ($coreVersion !== '0.0.0')
+{
+    $deploymentFingerprint = hash('sha256', 'core:' . $coreVersion);
+}
+
+if ($maintenanceEnabled || !$siteSchemaValid)
+{
+    $deploymentFingerprint = null;
+}
+
+if (($_GET['versionStatus'] ?? null) === '1')
+{
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+
+    if ($deploymentFingerprint === null)
+    {
+        http_response_code(503);
+        echo '{}';
+        exit;
+    }
+
+    echo json_encode($updates + ['fingerprint' => $deploymentFingerprint], JSON_THROW_ON_ERROR);
+    exit;
 }
 
 if ($maintenanceEnabled)
@@ -308,7 +396,7 @@ if ($maintenanceEnabled)
 }
 ?>
 <!DOCTYPE html>
-<html lang="en" data-storage-prefix="<?= htmlspecialchars($storagePrefix, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>">
+<html lang="en" data-storage-prefix="<?= htmlspecialchars($storagePrefix, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-asset-prefix="<?= htmlspecialchars($assetPrefix, ENT_QUOTES, 'UTF-8') ?>" data-deployment-fingerprint="<?= htmlspecialchars($deploymentFingerprint ?? '', ENT_QUOTES, 'UTF-8') ?>">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -325,15 +413,20 @@ if ($maintenanceEnabled)
     <meta property="og:description" content="YourDescription" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://YourDomain" />
+    <meta property="og:site_name" content="YourProject" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:image" content="https://YourDomain/media/images/og.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="YourProject - YourTagline" />
 
     <!-- TWITTER CARD -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="YourProject - YourTagline" />
     <meta name="twitter:description" content="YourDescription" />
     <meta name="twitter:image" content="https://YourDomain/media/images/og.png" />
+    <meta name="twitter:image:alt" content="YourProject - YourTagline" />
 
     <meta name="theme-color" content="#000000" />
 
@@ -359,15 +452,15 @@ foreach ($activeModules as $name)
             continue;
         }
 
-        echo '    <link rel="modulepreload" href="' . htmlspecialchars($path, ENT_QUOTES) . '" />' . "\n";
+        echo '    <link rel="modulepreload" href="' . htmlspecialchars($assetPrefix . $path, ENT_QUOTES) . '" />' . "\n";
     }
 }
 
 /* STYLESHEETS */
 
-foreach (['site', 'theme', 'panel', 'privacy', 'taskbar'] as $stylesheet)
+foreach (['site', 'theme', 'panel', 'privacy', 'taskbar', 'updates'] as $stylesheet)
 {
-    echo '    <link rel="stylesheet" href="/css/' . $stylesheet . '.css" />' . "\n";
+    echo '    <link rel="stylesheet" href="' . $assetPrefix . '/css/' . $stylesheet . '.css" />' . "\n";
 }
 
 foreach ($activeModules as $name)
@@ -379,12 +472,12 @@ foreach ($activeModules as $name)
         continue;
     }
 
-    echo '    <link rel="stylesheet" href="' . htmlspecialchars($path, ENT_QUOTES) . '" />' . "\n";
+    echo '    <link rel="stylesheet" href="' . htmlspecialchars($assetPrefix . $path, ENT_QUOTES) . '" />' . "\n";
 }
 ?>
 
     <!-- Applied on demand by js/core/error.js. -->
-    <link rel="preload" href="/css/error.css" as="style" />
+    <link rel="preload" href="<?= htmlspecialchars($assetPrefix, ENT_QUOTES, 'UTF-8') ?>/css/error.css" as="style" />
 
     <style>
         /* DESIGN TOKENS */
@@ -548,11 +641,16 @@ foreach ($activeModules as $name)
             grid-template-columns: minmax(0, 1fr);
             grid-template-rows: auto 1fr auto;
             min-height: 100vh;
+            min-height: 100dvh;
             background: var(--site-bg);
             color: var(--site-text);
             font-family: var(--site-font-family);
             font-size: var(--site-font-size-base);
-            padding: var(--site-gap);
+            padding:
+                max(var(--site-gap), env(safe-area-inset-top, 0px))
+                max(var(--site-gap), env(safe-area-inset-right, 0px))
+                max(var(--site-gap), env(safe-area-inset-bottom, 0px))
+                max(var(--site-gap), env(safe-area-inset-left, 0px));
             transition: background-color var(--site-transition-base);
         }
 
@@ -576,6 +674,9 @@ foreach ($activeModules as $name)
             top: 0;
             padding: calc(var(--site-gap) * 0.5) var(--site-gap);
             text-align: center;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
             user-select: none;
             width: 100%;
             max-width: 90vw;
@@ -585,18 +686,18 @@ foreach ($activeModules as $name)
 
         header .brand h1
         {
-            font-size: 1.7rem;
+            font-size: clamp(1.25rem, 6vw, 1.8rem);
             font-weight: 700;
             text-transform: uppercase;
             color: var(--site-text);
-            letter-spacing: 0.2rem;
-            margin-right: -0.2rem;
+            letter-spacing: 0.1em;
             line-height: 1.2;
-            margin-bottom: 0.5rem;
+            margin: 0 0 0.375rem;
             display: inline-block;
             padding-bottom: 0.3em;
             position: relative;
             border-bottom: none;
+            overflow-wrap: anywhere;
         }
 
         header .brand h1::after
@@ -635,6 +736,8 @@ foreach ($activeModules as $name)
             justify-content: center;
             align-items: center;
             width: 100%;
+            min-width: 0;
+            min-height: 0;
             gap: var(--site-gap);
         }
 
@@ -650,8 +753,8 @@ foreach ($activeModules as $name)
             background: var(--site-bg);
             overflow: visible;
             border-radius: var(--site-radius-sm);
-            max-width: 62.5rem;
-            min-width: 17.5rem;
+            max-width: min(100%, 62.5rem);
+            min-width: min(100%, 17.5rem);
             gap: var(--site-gap);
         }
         #module::before
@@ -666,7 +769,8 @@ foreach ($activeModules as $name)
         {
             #module
             {
-                width: 95vw; gap: 0.5rem;
+                width: 100%;
+                gap: 0.5rem;
             }
         }
 
@@ -1020,18 +1124,30 @@ foreach ($activeModules as $name)
 
         /* ERROR OVERLAY */
 
-        .site-error
+        .site-error, .no-js-backdrop
         {
             position: fixed;
             inset: 0;
-            display: flex;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: minmax(min-content, 1fr) auto;
             align-items: center;
-            justify-content: center;
-            padding: var(--site-gap);
-            box-sizing: border-box;
+            justify-items: center;
+            row-gap: var(--site-gap);
+            padding:
+                max(var(--site-gap), env(safe-area-inset-top, 0px))
+                max(var(--site-gap), env(safe-area-inset-right, 0px))
+                max(var(--site-gap), env(safe-area-inset-bottom, 0px))
+                max(var(--site-gap), env(safe-area-inset-left, 0px));
+
             background: var(--site-bg);
-            z-index: 9999;
             font-family: var(--site-font-family);
+            overflow-y: auto;
+            z-index: 9999;
+        }
+
+        .site-error
+        {
+            display: grid;
         }
 
         /* SHARED CARDS */
@@ -1042,7 +1158,7 @@ foreach ($activeModules as $name)
             width: 100%;
             max-width: 22rem;
             text-align: center;
-            color: rgb(var(--panel-text));
+            color: var(--panel-text);
         }
 
         :is(.site-error, .core-maintenance) .core-panel-content
@@ -1159,26 +1275,31 @@ foreach ($activeModules as $name)
             pointer-events: none;
         }
 
-        footer .legal
+        footer .legal, .site-fallback-legal
         {
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            text-align: center;
-            font-size: calc(var(--site-font-size-base) * 0.8125);
-            letter-spacing: 0.05em;
+            row-gap: 0.375rem;
+
             color: var(--site-copyright);
             font-family: var(--site-font-family);
-        }
-
-        footer .legal
-        {
-            row-gap: 0.375rem;
+            font-size: calc(var(--site-font-size-base) * 0.8125);
+            letter-spacing: 0.05em;
             line-height: 1.4;
+            text-align: center;
         }
 
-        footer .legal .legal-attribution a
+        .site-fallback-legal
+        {
+            grid-row: 2;
+            width: 100%;
+            padding: var(--site-gap) 1rem;
+            overflow-wrap: anywhere;
+        }
+
+        footer .legal .legal-attribution a, .site-fallback-attribution a
         {
             color: inherit;
             text-decoration: none;
@@ -1187,7 +1308,7 @@ foreach ($activeModules as $name)
             pointer-events: auto;
         }
 
-        footer .legal .legal-attribution a:hover
+        footer .legal .legal-attribution a:hover, .site-fallback-attribution a:hover
         {
             color: var(--site-accent);
             text-shadow: 0 0 6px var(--site-accent);
@@ -1203,11 +1324,124 @@ foreach ($activeModules as $name)
 
         /* MOBILE */
 
-        @media (max-width: 540px)
+        @media (max-width: 768px), (max-height: 450px), (hover: none) and (pointer: coarse)
         {
+            html
+            {
+                -webkit-text-size-adjust: 100%;
+                text-size-adjust: 100%;
+            }
+
+            body
+            {
+                --site-gap: 0.625rem;
+
+                height: 100vh;
+                height: 100dvh;
+                grid-template-rows: auto minmax(5rem, 1fr) auto;
+            }
+
+            body > header
+            {
+                position: relative;
+                top: auto;
+                min-width: 0;
+                max-width: 100%;
+                padding: 0.375rem;
+                gap: 0.375rem;
+            }
+
+            header .brand
+            {
+                min-width: 0;
+                max-width: 100%;
+            }
+
             header .brand h1
             {
-                font-size: 1.45rem;
+                max-width: 100%;
+            }
+
+            header .brand h1::after
+            {
+                max-width: 100%;
+            }
+
+            header .brand p
+            {
+                font-size: clamp(0.7rem, 2.8vw, 0.85rem);
+                line-height: 1.4;
+                overflow-wrap: anywhere;
+            }
+
+            main
+            {
+                justify-content: safe center;
+                overflow: auto;
+            }
+
+            body > footer
+            {
+                gap: 0.375rem;
+                padding: 0.375rem 0;
+            }
+
+            footer .legal, .site-fallback-legal
+            {
+                max-width: 100%;
+                font-size: 0.7rem;
+                letter-spacing: 0.025em;
+                line-height: 1.35;
+                row-gap: 0.25rem;
+                overflow-wrap: anywhere;
+            }
+
+            .site-fallback-legal
+            {
+                padding: 0.375rem 0;
+            }
+        }
+
+        /* SHORT VIEWPORTS */
+
+        @media (max-height: 450px)
+        {
+            body
+            {
+                --site-gap: 0.375rem;
+            }
+
+            body > header
+            {
+                padding: 0.25rem;
+                gap: 0.25rem;
+            }
+
+            header .brand h1
+            {
+                font-size: clamp(1.25rem, 5vh, 1.5rem);
+                margin-bottom: 0.25rem;
+            }
+
+            header .brand p
+            {
+                font-size: 0.7rem;
+            }
+
+            body > footer
+            {
+                gap: 0.25rem;
+                padding: 0.25rem 0;
+            }
+
+            footer .legal, .site-fallback-legal
+            {
+                row-gap: 0.125rem;
+            }
+
+            .site-fallback-legal
+            {
+                padding: 0.25rem 0;
             }
         }
 
@@ -1241,13 +1475,18 @@ foreach ($activeModules as $name)
             {
                 animation: none;
             }
+
+            footer .legal .legal-attribution a, .site-fallback-attribution a
+            {
+                transition: none;
+            }
         }
     </style>
 
     <!-- Server-rendered fallback artwork. -->
     <noscript>
         <style>
-            #siteLoader
+            body > header, body > main, body > footer
             {
                 display: none !important;
             }
@@ -1256,15 +1495,7 @@ foreach ($activeModules as $name)
 
             .no-js-backdrop
             {
-                position: fixed;
-                inset: 0;
-                z-index: 9999;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                padding: var(--site-gap);
-                box-sizing: border-box;
-                background: var(--site-bg);
+                display: grid;
             }
 
             /* CARD */
@@ -1414,8 +1645,25 @@ foreach ($activeModules as $name)
                     </p>
                 </div>
 
+                <a class="core-button" href="/">Return to homepage</a>
             </div>
         </div>
+
+        <?php if ($fallbackCopyright !== '' || $fallbackAttribution !== ''): ?>
+            <div class="site-fallback-legal">
+                <?php if ($fallbackCopyright !== ''): ?>
+                    <div class="site-fallback-copyright">
+                        <?= htmlspecialchars($fallbackCopyright, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>
+                    </div>
+                <?php endif; ?>
+
+                <?php if ($fallbackAttribution !== ''): ?>
+                    <div class="site-fallback-attribution">
+                        <?= $fallbackAttribution ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     </div>
 
 <?php
@@ -1637,12 +1885,12 @@ foreach ($activeModules as $name)
 
             <div class="legal-attribution" style="display:none">
                 Powered by
-                <a href="https://pixelian.dev" target="_blank" rel="noopener">Pixelian.dev</a>
+                <a href="https://pixelian.dev" target="_blank" rel="noopener noreferrer">Pixelian.dev</a>
             </div>
         </div>
     </footer>
 
-    <script type="module" src="/js/core/privacy.js"></script>
+    <script type="module" src="<?= htmlspecialchars($assetPrefix, ENT_QUOTES, 'UTF-8') ?>/js/core/privacy.js"></script>
 
     <script>
         /**
@@ -1668,7 +1916,10 @@ foreach ($activeModules as $name)
                     '401': 'Unauthorized. You need to log in to access this page.',
                     '403': 'Forbidden. You don\u2019t have permission to view this resource.',
                     '404': 'Page not found. The page you\u2019re looking for doesn\u2019t exist.',
+                    '405': 'Method not allowed. This request method is not supported.',
+                    '408': 'Request timed out. Please try again.',
                     '413': 'Upload too large. Try a smaller file.',
+                    '414': 'URL too long. Try a shorter URL.',
                     '429': 'Too many requests. Wait a moment and try again.',
                     '500': 'Internal server error. Something went wrong on our end.'
                 },
@@ -1770,10 +2021,41 @@ foreach ($activeModules as $name)
                 msgEl.textContent = message;
                 content.appendChild(msgEl);
 
+                const homeLink = document.createElement('a');
+                homeLink.className = 'core-button';
+                homeLink.href = '/';
+                homeLink.textContent = 'Return to homepage';
+                content.appendChild(homeLink);
+
                 card.appendChild(content);
                 overlay.appendChild(card);
+
+                const legal = document.querySelector('.no-js-backdrop .site-fallback-legal');
+
+                if (legal)
+                {
+                    overlay.appendChild(legal.cloneNode(true));
+                }
+
                 container.appendChild(overlay);
+
+                siteSetLinkTargets(overlay);
+
+                // Prevent interaction with content behind the fallback overlay.
+                for (let element = overlay; element.parentElement && element !== document.body; element = element.parentElement)
+                {
+                    for (const sibling of element.parentElement.children)
+                    {
+                        if (sibling !== element && sibling instanceof HTMLElement)
+                        {
+                            sibling.inert = true;
+                        }
+                    }
+                }
+
                 if (siteLoader) siteLoader.classList.add('is-hidden');
+
+                homeLink.focus({ preventScroll: true });
             }
 
             /**
@@ -1790,6 +2072,30 @@ foreach ($activeModules as $name)
 
             window.siteShowError = siteShowErrorByCode;
             window.siteShowErrorRaw = siteShowError;
+
+            /* NAVIGATION */
+
+            /**
+             * Apply link targets independently of module loading.
+             *
+             * @param {Document|HTMLElement} root - Link container.
+             */
+            function siteSetLinkTargets(root = document)
+            {
+                for (const link of root.querySelectorAll('a[href]'))
+                {
+                    link.removeAttribute('target');
+
+                    if ((link.protocol === 'http:' || link.protocol === 'https:') && link.origin !== window.location.origin)
+                    {
+                        link.target = '_blank';
+                        link.relList.remove('opener');
+                        link.relList.add('noopener', 'noreferrer');
+                    }
+                }
+            }
+
+            siteSetLinkTargets();
 
             /* THEME */
 
@@ -1810,10 +2116,7 @@ foreach ($activeModules as $name)
                         theme = localStorage.getItem(`${prefix}siteTheme`) || 'dark';
                     }
                 }
-                catch
-                {
-                    /* Default theme when storage is unavailable */
-                }
+                catch {}
 
                 document.body.classList.remove('site-dark', 'site-light');
                 document.body.classList.add(theme === 'light' ? 'site-light' : 'site-dark');
@@ -1854,7 +2157,7 @@ foreach ($activeModules as $name)
 
             /**
              * URL error boot flag. app.js reads it after boot and opens the ErrorDialog panel.
-             * 
+             *
              * @returns {boolean} True when a code was found.
              */
             function siteCheckErrorFromURL()
@@ -1882,7 +2185,10 @@ foreach ($activeModules as $name)
                     if (typeof site.attribution === 'string')
                     {
                         attribution.innerHTML = site.attribution;
+
+                        siteSetLinkTargets(attribution);
                     }
+
                     attribution.style.display = '';
                 }
 
@@ -2033,9 +2339,19 @@ foreach ($activeModules as $name)
     </script>
 
 <?php if ($maintenanceEnabled): ?>
-    <script type="module" src="/js/core/maintenance.js" onerror="window._onAppLoadError?.()"></script>
+    <script type="module" src="<?= htmlspecialchars($assetPrefix, ENT_QUOTES, 'UTF-8') ?>/js/core/maintenance.js" onerror="window._onAppLoadError?.()"></script>
 <?php else: ?>
-    <script type="module" src="/js/app.js" onerror="window._onAppLoadError?.()"></script>
+
+    <!-- PROFILE FRAGMENT ROUTING
+    <script>
+        if (window.location.pathname === '/' && window.location.hash === '#person')
+        {
+            history.replaceState(history.state, '', '/about' + window.location.search);
+        }
+    </script>
+    -->
+
+    <script type="module" src="<?= htmlspecialchars($assetPrefix, ENT_QUOTES, 'UTF-8') ?>/js/app.js" onerror="window._onAppLoadError?.()"></script>
 <?php endif; ?>
 </body>
 </html>

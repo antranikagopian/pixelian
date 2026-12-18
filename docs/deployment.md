@@ -6,12 +6,12 @@ The production reference uses nginx with PHP-FPM and `index.php` as the applicat
 
 ## Documentation
 
-| Topic                                       | Covers                                                               |
-| ------------------------------------------- | -------------------------------------------------------------------- |
-| [Prepare](#prepare)                         | Site configuration, the deployment copy, and nginx setup.            |
-| [Optional cleanup](#optional-cleanup)       | Removing development files from the deployment copy.                 |
-| [Routing and caching](#routing-and-caching) | Application paths, assets, maintenance responses, and event streams. |
-| [Before launch](#before-launch)             | Startup, maintenance, accessibility, and public access checks.       |
+| Topic                                       | Covers                                                         |
+| ------------------------------------------- | -------------------------------------------------------------- |
+| [Prepare](#prepare)                         | Site configuration, the deployment copy, and nginx setup.      |
+| [Optional cleanup](#optional-cleanup)       | Removing development files from the deployment copy.           |
+| [Routing and caching](#routing-and-caching) | Application paths, assets, maintenance, and deployment status. |
+| [Standalone pages](#standalone-pages)       | Optional domain forwarding and server-managed error pages.     |
 
 Other references: [Configuration](configuration.md) - [Security and accessibility](security-accessibility.md)
 
@@ -31,28 +31,63 @@ Install the adapted nginx configuration before removing `nginx.example.conf` fro
 
 ## Routing and caching
 
-| Request                              | Expected response                                                                                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Normal application path              | Route the request to `index.php` so Pixelian can render the page, including on direct visits to supported application paths.                                                                           |
-| CSS, JavaScript, icons, or media     | Serve the requested file with its correct content type. A missing asset should produce a missing-file response.                                                                                        |
-| Application path during maintenance  | Preserve the PHP-generated maintenance HTML, HTTP `503`, and `Cache-Control: no-store`.                                                                                                                |
-| Same path with `maintenanceStatus=1` | Return uncached JSON. With a readable schema `3` configuration, the response is HTTP `200` both during maintenance and after reopening. A missing or incompatible schema returns HTTP `503` with `{}`. |
-| Independent API or event stream      | Route the request to its backend and apply that endpoint's access controls. For Server-Sent Events (SSE), deliver events as they arrive and use a read timeout longer than the heartbeat interval.     |
+| Request                              | Expected response                                                                                                                                                                                                 |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Normal application path              | Route the request to `index.php` so Pixelian can render the page, including on direct visits to supported application paths. Serve the HTML without caching.                                                      |
+| CSS, JavaScript, icons, or media     | Serve the requested file with its correct content type. A missing asset should produce a missing-file response.                                                                                                   |
+| Application path during maintenance  | Preserve the PHP-generated maintenance HTML, HTTP `503`, and `Cache-Control: no-store`.                                                                                                                           |
+| Same path with `maintenanceStatus=1` | Return uncached JSON. With a readable configuration and compatible schema, the response is HTTP `200` both during maintenance and after reopening. A missing or incompatible schema returns HTTP `503` with `{}`. |
+| Same path with `versionStatus=1`     | Return uncached JSON containing the deployment fingerprint and update settings. Return HTTP `503` with `{}` during maintenance or when the deployment fingerprint is unavailable.                                 |
+| Release-specific JavaScript and CSS  | When enabled, serve assets from the identified active release using the configured asset cache policy. Reject inactive release paths at the origin.                                                               |
 
 Check responses through the public hostname so the test includes nginx and any CDN. A cached normal page can hide the start of maintenance. A cached `503` can keep showing the maintenance page after the site reopens. If visitors see a generic error page during maintenance, check whether nginx or the CDN is replacing the PHP response body.
 
-## Before launch
+### Release-specific assets
 
-- Confirm that `schemaVersion` in `data/site.json` matches the deployed core. The supplied core expects the integer `3`.
-- Test a normal page load, a direct visit to an application path, a missing asset, and a visit with JavaScript disabled.
-- Enable maintenance and check both responses through the public hostname. The page request should return the maintenance HTML with HTTP `503`. The same path with `maintenanceStatus=1` should return the status JSON with HTTP `200`.
-- Extend the estimate, let the countdown expire, and test manual refresh, automatic refresh, and cancellation. Set `maintenance.enabled` to `false` and confirm that an open maintenance page detects reopening.
-- Inspect the maintenance HTML and status JSON to verify which configuration values visitors can read.
-- Select a visible background window from the taskbar. Verify that it receives focus within its stacking tier, then select it again when it is in the foreground to minimize it. Select it once more to restore it. Test the close control separately.
-- Open multiple windows with the same `taskbarGroup.id`. Verify grouping, activation, restoration, individual closure, keyboard dismissal, and vertical scrolling. Close all but one member and verify that the individual entry returns.
-- Use the group close control to close visible and minimized members. Verify that other groups remain unaffected and closed persistent entries remain available.
-- Test taskbar keyboard focus and horizontal scrolling on mobile.
-- On a fresh visit, verify that the privacy dialog stays closed and the footer highlight is visible. Open Privacy, dismiss it without choosing, and verify that the highlight returns on reload.
-- Choose Turn on saving and verify that the selected theme and eligible window layouts survive a reload. Choose Turn off and delete and verify that the saved appearance values are removed and the off choice persists.
-- Enable reduced motion and verify that the footer pixel stays steady and the Privacy button remains keyboard-operable.
-- Confirm that public routes cannot serve development metadata, credentials, or private server configuration.
+Managed deployments can preserve static asset caching by using release-specific JavaScript and CSS URLs.
+
+Enable release-specific assets only when:
+
+- The deployment uses uniquely named release directories containing `.build.json`.
+- The front controller receives the FastCGI parameter `PIXELIAN_RELEASE_ASSETS` with the value `1`.
+- Nginx resolves `/_release/{release}/js/` and `/_release/{release}/css/` to the corresponding active release.
+- The release routes preserve existing access restrictions, file protections, security headers, and cache policies.
+
+Relative JavaScript and CSS imports retain the release prefix. Stylesheets loaded through `loadCSS()` use the same prefix.
+
+Activate completed releases atomically. Each new release or rollback changes the deployment fingerprint. Direct modifications to an existing release do not change its identity or invalidate previously cached assets.
+
+Without release-specific assets, update detection uses `CORE_VERSION`. Configure asset revalidation or an equivalent versioning mechanism to ensure refreshed pages load the current files.
+
+See [Updates](configuration.md#updates) for update detection settings and behavior.
+
+## Standalone pages
+
+Pixelian includes optional standalone HTML pages that operate independently of the normal module initialization process.
+
+| File            | Purpose                                                                      |
+| --------------- | ---------------------------------------------------------------------------- |
+| `redirect.html` | Domain forwarding with manual navigation and optional automatic redirection. |
+| `error.html`    | Template for server-managed HTTP error responses.                            |
+
+### Domain forwarding
+
+Configure `redirect.html` with the intended destination and site branding. Automatic navigation can be disabled to retain manual forwarding.
+
+The page provides a manual navigation link when JavaScript is unavailable.
+
+Manual navigation follows Pixelian's shared link-target policy. Automatic forwarding replaces the current document.
+
+When deploying standalone pages or configuring server-rendered fallback attribution, omit `target="_blank"` from known same-origin destinations and include `target="_blank"` with `rel="noopener noreferrer"` for external HTTP and HTTPS destinations. This preserves the intended navigation behavior when JavaScript is unavailable.
+
+Serve the configured forwarding page through the intended hostname or forwarding route.
+
+### HTTP error pages
+
+Use `error.html` as a template for server-managed error responses. Replace its error-specific placeholders with the appropriate HTTP error information before deployment.
+
+Configure the web server to serve the prepared page while preserving the intended HTTP response status. The HTML template does not set the HTTP status itself.
+
+Keep standalone error handling separate from the normal Pixelian application routes and module initialization process.
+
+Preserve PHP-generated maintenance responses when configuring server-managed HTTP error pages.

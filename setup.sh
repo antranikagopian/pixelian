@@ -41,7 +41,7 @@ then
     exit 1
 fi
 
-TARGETS=(index.php data/site.json data/card.json robots.txt sitemap.xml site.webmanifest)
+TARGETS=(index.php redirect.html error.html data/site.json data/card.json robots.txt sitemap.xml site.webmanifest)
 FOUND=0
 for file in "${TARGETS[@]}"
 do
@@ -215,7 +215,7 @@ read -rp "Tagline:                            " TAGLINE
 read -rp "SEO description:                    " DESCRIPTION
 read -rp "SEO keywords (comma-separated):     " KEYWORDS
 read -rp "Author name:                        " AUTHOR
-read -rp "Domain (e.g. example.com):          " DOMAIN
+read -rp "Domain (e.g. pixelian.test):          " DOMAIN
 read -rp "Contact email:                      " EMAIL
 read -rp "Copyright holder:                   " COPYRIGHT
 
@@ -280,14 +280,23 @@ $replacements = [
     'YourCopyright'   => getenv('SETUP_COPYRIGHT'),
 ];
 
-$files = [
+$files =
+[
     'index.php',
     'data/site.json',
     'data/card.json',
     'robots.txt',
     'sitemap.xml',
-    'site.webmanifest',
+    'site.webmanifest'
 ];
+
+foreach (['redirect.html', 'error.html'] as $file)
+{
+    if (is_file($file))
+    {
+        $files[] = $file;
+    }
+}
 
 $encodeHtml = static fn(string $value): string =>
     htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
@@ -354,7 +363,7 @@ try
                     | JSON_THROW_ON_ERROR
             ) . "\n";
         }
-        elseif ($file === 'index.php')
+        elseif (in_array($file, ['index.php', 'redirect.html', 'error.html'], true))
         {
             $htmlValues = array_map($encodeHtml, $replacements);
             $htmlValues['YourEmail'] = str_replace(
@@ -427,8 +436,7 @@ PHP
 #     echo "  created: media/"
 # fi
 
-#     printf '\nSetup complete.\n'
-# fi
+fi
 
 # STORAGE ID
 

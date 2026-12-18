@@ -103,7 +103,10 @@
     background: var(--panel-header-bg);
     border-bottom: 1px solid var(--panel-border);
     color: var(--panel-text);
-    font-size: 0.85em;
+    font-size: 0.9rem;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
     user-select: none;
 }
 
@@ -128,13 +131,41 @@
     height: 1em;
 }
 
+.core-panel-heading
+{
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
 .core-panel-title
 {
-    flex: 1;
+    flex: 0 1 auto;
     min-width: 0;
+
+    font-weight: 500;
+    line-height: 1.3;
+
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.core-panel-title-metadata
+{
+    flex-shrink: 0;
+
+    color: rgba(var(--panel-text-rgb), 0.7);
+    font-size: var(--fs-ui-sm, 0.75rem);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.core-panel-title-metadata[hidden]
+{
+    display: none;
 }
 
 .core-panel-content
@@ -170,10 +201,12 @@
     flex-direction: column;
 
     width: auto;
-    min-width: min(16.25rem, var(--panel-window-available-width));
-    min-height: 5rem;
+    min-width: min(var(--panel-window-min-width, 16.25rem), var(--panel-window-available-width));
+    min-height: min(var(--panel-window-min-height, 5rem), calc(100vh - 2.5rem));
+    min-height: min(var(--panel-window-min-height, 5rem), calc(100dvh - 2.5rem));
     max-width: var(--panel-window-available-width);
     max-height: calc(100vh - 2.5rem);
+    max-height: calc(100dvh - 2.5rem);
     margin: 0;
 
     transition: box-shadow var(--site-transition-fast, 0.15s ease);
@@ -205,9 +238,17 @@
     scrollbar-width: auto;
 }
 
+.core-panel-window.core-panel-auto-expand > .core-panel-content > *
+{
+    flex-shrink: 0;
+}
+
 .core-panel-window.is-dragging, .core-panel-window.is-resizing
 {
     transition: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
     user-select: none;
 }
 
@@ -228,16 +269,17 @@
 
 .core-panel-window.is-maximized
 {
-    top: var(--maximize-top, 1.25rem) !important;
-    right: var(--maximize-right, 1.25rem) !important;
-    bottom: var(--maximize-bottom, 1.25rem) !important;
-    left: var(--maximize-left, 1.25rem) !important;
+    top: var(--maximize-top, 0.625rem) !important;
+    right: var(--maximize-right, 0.625rem) !important;
+    bottom: var(--maximize-bottom, 0.625rem) !important;
+    left: var(--maximize-left, 0.625rem) !important;
 
     width: auto !important;
     height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
     max-width: none !important;
     max-height: none !important;
-    border-radius: var(--site-radius-md, 0.375rem) !important;
 }
 
 .core-panel-window.is-maximized .core-panel-header
@@ -314,13 +356,19 @@
         border-color var(--site-transition-fast, 0.15s ease);
 }
 
-.core-panel-btn:hover
+.core-panel-btn:not(:disabled):hover
 {
     background: var(--panel-btn-hover-bg);
     border-color: var(--panel-btn-hover-border);
 }
 
-.core-panel-btn.core-panel-btn-close:hover
+.core-panel-btn:disabled
+{
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.core-panel-btn.core-panel-btn-close:not(:disabled):hover
 {
     background: var(--panel-btn-close-hover-bg);
     border-color: var(--panel-btn-close-hover-border);
@@ -478,21 +526,156 @@
     display: none;
 }
 
+/* COMPACT ACTIONS */
+
+.core-actions
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+
+    min-width: 0;
+}
+
+.core-action
+{
+    --core-action-size: 2rem;
+
+    box-sizing: border-box;
+    flex: none;
+    height: var(--core-action-size);
+    gap: 0.5rem;
+    padding: 0 0.625rem;
+
+    background: rgba(var(--panel-text-rgb), 0.08);
+
+    font-size: var(--fs-ui-sm, 0.75rem);
+    white-space: nowrap;
+}
+
+.core-action.is-icon-only
+{
+    width: var(--core-action-size);
+    padding: 0;
+}
+
+.core-action-icon
+{
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+
+    width: 1rem;
+    height: 1rem;
+    font-size: 1rem;
+}
+
+.core-action.is-copied
+{
+    color: var(--panel-accent);
+}
+
+.core-action[hidden], .core-actions[hidden]
+{
+    display: none;
+}
+
+@media (pointer: coarse)
+{
+    .core-action
+    {
+        --core-action-size: 2.75rem;
+    }
+}
+
+/* TAGS */
+
+.core-tags
+{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.75rem;
+
+    min-width: 0;
+    max-width: 100%;
+}
+
+.core-tags
+{
+    position: relative;
+    display: block;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding-inline-start: 2ch;
+
+    font-size: var(--fs-ui-sm);
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.core-tags::before
+{
+    content: '#';
+    content: '#' / '';
+
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+
+    color: var(--panel-accent);
+    font-weight: 600;
+}
+
+.core-tag
+{
+    display: inline;
+    color: rgba(var(--panel-text-rgb), 0.75);
+    font-size: inherit;
+}
+
+.core-tag:not(:last-child)::after
+{
+    content: ', ';
+}
+
 /* RESPONSIVE */
 
-@media (max-width: 768px)
+@media (max-width: 768px), (max-height: 450px), (hover: none) and (pointer: coarse)
 {
+    .core-panel:not(.core-panel-window)
+    {
+        min-width: min(16.25rem, 100%);
+    }
+
     .core-panel-window
     {
-        max-height: calc(100vh - 1.25rem);
+        --panel-window-available-width: var(--panel-window-bound-width, calc(100vw - 1.25rem));
+        --panel-window-available-height: var(--panel-window-bound-height, calc(100vh - 1.25rem));
+    }
+
+    .core-panel-window:not(.is-maximized)
+    {
+        min-width: min(var(--panel-window-min-width, 16.25rem), var(--panel-window-available-width)) !important;
+        min-height: min(var(--panel-window-min-height, 5rem), var(--panel-window-available-height)) !important;
+        max-width: var(--panel-window-available-width) !important;
+        max-height: var(--panel-window-available-height) !important;
     }
 
     .core-panel-window.is-maximized
     {
         top: var(--maximize-top, 0.625rem) !important;
-        right: var(--maximize-right, 0.625rem) !important;
-        bottom: var(--maximize-bottom, 0.625rem) !important;
         left: var(--maximize-left, 0.625rem) !important;
+        right: auto !important;
+        bottom: auto !important;
+
+        width: var(--panel-window-available-width) !important;
+        height: var(--panel-window-available-height) !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
     }
 }
 

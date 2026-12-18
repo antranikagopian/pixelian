@@ -12,6 +12,8 @@
 import { EVENTS } from './events.js';
 import { WINDOW_REGISTRY } from './window.js';
 import { renderIcon } from './icons.js';
+import { clamp } from './utils.js';
+import { TimerScope } from './timers.js';
 
 /* HELPERS */
 
@@ -55,7 +57,7 @@ export class TaskbarManager
         this._entryControllers = new Map();
         this._listenerController = new AbortController();
         this._resizeObserver = null;
-        this._focusFrame = null;
+        this._timers = new TimerScope();
 
         this.container = document.createElement('div');
         this.container.id = 'taskbar';
@@ -136,11 +138,7 @@ export class TaskbarManager
             off();
         }
 
-        if (this._focusFrame !== null)
-        {
-            cancelAnimationFrame(this._focusFrame);
-            this._focusFrame = null;
-        }
+        this._timers.destroy();
 
         this._resizeObserver?.disconnect();
         this._resizeObserver = null;
@@ -215,15 +213,8 @@ export class TaskbarManager
 
             this._updateVisibility();
 
-            if (this._focusFrame !== null)
+            this._timers.frame('focus', () =>
             {
-                cancelAnimationFrame(this._focusFrame);
-            }
-
-            this._focusFrame = requestAnimationFrame(() =>
-            {
-                this._focusFrame = null;
-
                 if (!this._destroyed)
                 {
                     this._syncFocus();
@@ -889,7 +880,7 @@ export class TaskbarManager
         popup.style.setProperty('--core-taskbar-group-space', `${up ? above : below}px`);
 
         const left = anchor.left + (anchor.width - popup.offsetWidth) / 2;
-        popup.style.left = `${Math.max(gap, Math.min(left, width - popup.offsetWidth - gap))}px`;
+        popup.style.left = `${clamp(left, gap, width - popup.offsetWidth - gap)}px`;
         popup.style.top = up ? 'auto' : `${anchor.bottom + gap}px`;
         popup.style.bottom = up ? `${height - anchor.top + gap}px` : 'auto';
     }

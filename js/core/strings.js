@@ -6,7 +6,7 @@
  * @author Antranik Agopian <hello@antranik.dev>
  */
 
-/** 
+/**
  * Caller-supplied values.
  */
 function getOwnValue(object, key)
@@ -40,7 +40,7 @@ export function formatMessage(templates, key, vars = {}, fallback = {})
 
 /**
  * Maximum text length including suffix.
- * 
+ *
  * @param {string} text - Source text.
  * @param {number} maxLength - Maximum result length.
  * @param {string} [suffix='…'] - Truncation suffix.
@@ -59,7 +59,7 @@ export function truncate(text, maxLength, suffix = '…')
 
 /**
  * Lowercase ASCII slug.
- * 
+ *
  * @param {string} text - Source text.
  * @returns {string} URL-safe slug.
  */
@@ -72,6 +72,48 @@ export function slugify(text)
         .trim()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Construct a root-relative path from encoded segments.
+ *
+ * @param {string[]} segments - Individual path segments.
+ * @returns {string} Root-relative path.
+ */
+export function buildPath(segments)
+{
+    return '/' + segments.map(segment => encodeURIComponent(segment)).join('/');
+}
+
+/**
+ * Format a lowercase tag with hyphen-separated words.
+ *
+ * @param {string} text - Source tag.
+ * @returns {string} Formatted tag without a leading hashtag.
+ */
+export function formatTag(text)
+{
+    return String(text ?? '')
+        .trim()
+        .replace(/^#+\s*/, '')
+        .toLowerCase()
+        .replace(/\s+/g, '-');
+}
+
+/**
+ * Normalize unique, nonempty tags in their original order.
+ *
+ * @param {string[]} tags - Source tag values.
+ * @returns {string[]} Normalized tags.
+ */
+export function normalizeTags(tags)
+{
+    if (!Array.isArray(tags)) return [];
+
+    return [...new Set(tags
+        .filter(tag => typeof tag === 'string')
+        .map(tag => formatTag(tag))
+        .filter(Boolean))];
 }
 
 /**
@@ -93,7 +135,7 @@ export function splitParagraphs(text)
 
 /**
  * Longest shared prefix.
- * 
+ *
  * @param {string[]} strings - Strings to compare.
  * @returns {string} Common prefix, or empty string if none.
  */

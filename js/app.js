@@ -10,17 +10,15 @@
 /* IMPORTS */
 
 import { CORE_VERSION, CORE_CODE_NAME, CORE_SITE_DATA_SCHEMA } from './core/config.js';
-import {
-    registerCore,
-    registerModule,
-    assertRequirements,
-    getLoadedModules
-} from './core/registry.js';
+import { registerCore, registerModule, assertRequirements, getLoadedModules } from './core/registry.js';
 
 import { readInlineData, fetchSiteData, loadJSON, urlToInlineId } from './core/data.js';
 import { ThemeSelector } from './core/theme.js';
 import { TaskbarManager } from './core/taskbar.js';
+import { WINDOW_REGISTRY } from './core/window.js';
 import { ErrorDialog, showUrlErrorDialog } from './core/error.js';
+import { initUpdates } from './core/updates.js';
+import { setLinkTarget } from './core/security.js';
 
 import { MODULE_LIST } from './modules/index.js';
 
@@ -42,7 +40,7 @@ window.getLoadedModules = getLoadedModules;
 
 /* STATE */
 
-// Tracks whether the app has finished initialising (used by siteInit).
+// Application readiness used by siteInit.
 let _appReady = false;
 
 /* HELPERS */
@@ -90,7 +88,7 @@ function assertSiteDataSchema(siteData)
 
 /**
  * Boot version summary.
- * 
+ *
  * Called once after every module init has settled.
  *
  * Two outputs:
@@ -163,7 +161,7 @@ async function initApp()
 
     assertSiteDataSchema(siteData);
 
-    // Site data bindings. 
+    // Site data bindings.
     // Elements hide when the corresponding flag is false or the value is empty.
     const siteBindings =
     [
@@ -192,9 +190,15 @@ async function initApp()
         }
 
         element.style.display = '';
+
         if (type === 'html')
         {
             element.innerHTML = value;
+
+            for (const link of element.querySelectorAll('a[href]'))
+            {
+                setLinkTarget(link);
+            }
         }
         else
         {
@@ -299,6 +303,16 @@ async function initApp()
         );
     }
 
+    if (!failedResults.length && !window._hasUrlError && !window._urlErrorCode && window.location.pathname === '/' && typeof siteData.startupWindow === 'string')
+    {
+        const startupWindow = WINDOW_REGISTRY.get(siteData.startupWindow);
+
+        if (startupWindow?.isVisible)
+        {
+            startupWindow.focus();
+        }
+    }
+
     _appReady = true;
     window.dispatchEvent(new CustomEvent('loaderFinished'));
     return results;
@@ -312,8 +326,8 @@ new ThemeSelector({ target: TASKBAR.widgetSlot, position: 'first' });
 
 const INIT_PROMISE = initApp();
 
-/** 
- * Privacy settings after successful startup.
+/**
+ * Privacy settings and update detection after successful startup.
  */
 INIT_PROMISE.then(results =>
 {
@@ -324,6 +338,7 @@ INIT_PROMISE.then(results =>
 
     document.documentElement.dataset.privacyReady = 'true';
     window.dispatchEvent(new Event('privacyReady'));
+    void initUpdates(window.__SITE_DATA__?.updates);
 }, () => {});
 
 if (window._urlErrorCode) {}
@@ -344,11 +359,11 @@ else
 
 /* URL ERRORS */
 
-/** 
- * URL-triggered error dialog. The dialog + URL strip live in 
- * core/error.js (showUrlErrorDialog + stripUrlErrorParam). This file 
+/**
+ * URL-triggered error dialog. The dialog + URL strip live in
+ * core/error.js (showUrlErrorDialog + stripUrlErrorParam). This file
  * only passes the boot-time code and the messages map.
- */ 
+ */
 INIT_PROMISE
     .finally(() =>
     {

@@ -1,14 +1,17 @@
 {
-    "modules": 
+    "modules":
     [
         {
-            "name": "card",
-            "target": "#module",
-            "position": "first",
-            "placeholders": 
-            {
-                "{cardLabel}": "Featured content"
-            }
+            "name": "logo",
+            "target": "#module"
+        },
+        {
+            "name": "quote",
+            "target": "#module"
+        },
+        {
+            "name": "terminal",
+            "target": "#module"
         }
     ]
 }

@@ -48,14 +48,7 @@ export class Card
         p.textContent = content.body || '';
         panel.appendContent(h2, p);
 
-        if (this.position === 'last')
-        {
-            this.container.appendChild(panel.element);
-        }
-        else
-        {
-            this.container.insertBefore(panel.element, this.container.firstChild);
-        }
+        panel.mount(this.container, this.position);
     }
 }
 

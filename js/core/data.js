@@ -132,7 +132,7 @@ export async function fetchSiteData()
         showBrand: true,
         showTagline: true,
         copyright: '© 2026 Pixelian',
-        attribution: 'Powered by <a href="https://pixelian.dev" target="_blank" rel="noopener">Pixelian.dev</a>',
+        attribution: 'Powered by <a href="https://pixelian.dev" target="_blank" rel="noopener noreferrer">Pixelian.dev</a>',
         showAttribution: true
     };
 }

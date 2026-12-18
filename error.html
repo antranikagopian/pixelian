@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<!--
+    Standalone HTTP error page.
+
+    @copyright Copyright (c) 2026 Antranik Agopian
+    @license Pixelian License (see LICENSE)
+    @author Antranik Agopian <hello@antranik.dev>
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, follow" />
+
+    <title>{errorCode} {errorTitle}</title>
+
+    <style>
+        /* VARIABLES */
+
+        :root
+        {
+            color-scheme: dark;
+
+            --site-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --site-font-size-base: 1rem;
+            --fs-ui-sm: 0.75rem;
+
+            --site-bg: #000000;
+            --site-text: #ffffff;
+            --site-text-rgb: 255, 255, 255;
+            --site-accent: #4cffb0;
+            --site-copyright: rgba(255, 255, 255, 0.7);
+
+            --site-gap: 1rem;
+            --site-radius-sm: 0.25rem;
+            --site-radius-md: 0.375rem;
+            --site-transition-fast: 0.15s ease;
+
+            --panel-bg: rgba(25, 25, 25, 0.95);
+            --panel-bg-rgb: 25, 25, 25;
+            --panel-border: rgba(255, 255, 255, 0.15);
+            --panel-btn-border: rgba(255, 255, 255, 0.25);
+            --panel-btn-hover-bg: rgba(255, 255, 255, 0.15);
+
+            --panel-shadow:
+                0 10px 30px rgba(0, 0, 0, 0.7),
+                0 0 0 1px rgba(255, 255, 255, 0.1),
+                0 0 15px rgba(76, 255, 176, 0.2);
+
+            --site-error-dash-color: rgba(var(--site-text-rgb), 0.25);
+        }
+
+        @media (prefers-color-scheme: light)
+        {
+            :root
+            {
+                color-scheme: light;
+
+                --site-bg: #f5f5f7;
+                --site-text: #000000;
+                --site-text-rgb: 0, 0, 0;
+                --site-accent: #0066cc;
+                --site-copyright: rgba(0, 0, 0, 0.7);
+
+                --panel-bg: rgba(245, 245, 245, 0.9);
+                --panel-bg-rgb: 255, 255, 255;
+                --panel-border: rgba(0, 0, 0, 0.15);
+                --panel-btn-border: rgba(0, 0, 0, 0.3);
+                --panel-btn-hover-bg: rgba(0, 0, 0, 0.12);
+
+                --panel-shadow:
+                    0 10px 30px rgba(0, 0, 0, 0.2),
+                    0 0 0 1px rgba(0, 0, 0, 0.1),
+                    0 0 15px rgba(0, 102, 204, 0.2);
+            }
+        }
+
+        /* BASE */
+
+        *
+        {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body
+        {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: 1fr auto;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding:
+                max(var(--site-gap), env(safe-area-inset-top, 0px))
+                max(var(--site-gap), env(safe-area-inset-right, 0px))
+                max(var(--site-gap), env(safe-area-inset-bottom, 0px))
+                max(var(--site-gap), env(safe-area-inset-left, 0px));
+
+            background: var(--site-bg);
+            color: var(--site-text);
+            font-family: var(--site-font-family);
+            font-size: var(--site-font-size-base);
+        }
+
+        main
+        {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-width: 0;
+            padding-block: var(--site-gap);
+        }
+
+        /* ERROR CARD */
+
+        .site-error
+        {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.25rem;
+            width: 100%;
+            max-width: 22rem;
+            padding: 1.5rem 1rem;
+
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--site-radius-md);
+            box-shadow: var(--panel-shadow);
+            -webkit-backdrop-filter: blur(0.5rem);
+            backdrop-filter: blur(0.5rem);
+
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+
+        .site-error-label
+        {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+
+            font-size: 0.9rem;
+            font-weight: 600;
+            line-height: 1;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .site-error-label::before, .site-error-label::after
+        {
+            content: "";
+            width: 2rem;
+            height: 0.0625rem;
+
+            background-image: repeating-linear-gradient(
+                to right,
+                var(--site-error-dash-color) 0 0.5rem,
+                transparent 0.5rem 0.75rem
+            );
+        }
+
+        .site-error-divider
+        {
+            flex-shrink: 0;
+            width: 5rem;
+            max-width: 100%;
+            height: 0.0625rem;
+            border: 0;
+
+            background-image: repeating-linear-gradient(
+                to right,
+                var(--site-error-dash-color) 0 0.5rem,
+                transparent 0.5rem 0.75rem
+            );
+        }
+
+        .site-error-message
+        {
+            max-width: 20rem;
+
+            font-size: 0.875rem;
+            line-height: 1.5;
+            opacity: 0.72;
+        }
+
+        /* PIXEL CANVAS */
+
+        .site-pixels-canvas
+        {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 10rem;
+            max-width: 100%;
+            height: 10rem;
+
+            background: rgba(var(--panel-bg-rgb), 0.92);
+            border: 1px solid var(--panel-border);
+            border-radius: 0.125rem;
+            overflow: hidden;
+        }
+
+        .site-pixels-grid
+        {
+            display: grid;
+            grid-template-columns: repeat(3, 1rem);
+            grid-template-rows: repeat(3, 1rem);
+        }
+
+        .site-pixels-cell
+        {
+            width: 1rem;
+            height: 1rem;
+        }
+
+        .site-pixels-cell.is-on
+        {
+            background: var(--site-text);
+            animation: site-pixels-pulse 1.8s ease-in-out infinite alternate;
+        }
+
+        .site-pixels-cell:nth-child(3), .site-pixels-cell:nth-child(7)
+        {
+            animation-delay: 0.4s;
+        }
+
+        .site-pixels-cell:nth-child(5)
+        {
+            animation-delay: 0.8s;
+        }
+
+        .site-pixels-cell:nth-child(9)
+        {
+            animation-delay: 0.2s;
+        }
+
+        @keyframes site-pixels-pulse
+        {
+            from
+            {
+                opacity: 0.4;
+            }
+            to
+            {
+                opacity: 1;
+            }
+        }
+
+        /* BUTTONS */
+
+        .site-button
+        {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+            padding: 0.4rem 0.85rem;
+
+            appearance: none;
+            background: rgba(var(--site-text-rgb), 0.08);
+            border: 1px solid var(--panel-btn-border);
+            border-radius: var(--site-radius-sm);
+            color: var(--site-text);
+
+            font-family: var(--site-font-family);
+            font-size: var(--fs-ui-sm);
+            line-height: 1.4;
+            text-align: center;
+            text-decoration: none;
+            cursor: pointer;
+
+            transition:
+                background-color var(--site-transition-fast),
+                border-color var(--site-transition-fast),
+                color var(--site-transition-fast);
+        }
+
+        .site-button:hover
+        {
+            background: var(--panel-btn-hover-bg);
+            border-color: var(--site-accent);
+            color: var(--site-accent);
+        }
+
+        .site-button:focus-visible
+        {
+            outline: 2px dashed var(--site-accent);
+            outline-offset: 0.125rem;
+        }
+
+        /* FOOTER */
+
+        footer
+        {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            row-gap: 0.375rem;
+            padding: var(--site-gap) 1rem;
+
+            background: var(--site-bg);
+            color: var(--site-copyright);
+            font-size: calc(var(--site-font-size-base) * 0.8125);
+            letter-spacing: 0.05em;
+            line-height: 1.4;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+
+        footer .legal-attribution a
+        {
+            color: inherit;
+            text-decoration: none;
+            padding-bottom: 0.125rem;
+            transition:
+                color var(--site-transition-fast),
+                text-shadow var(--site-transition-fast);
+        }
+
+        footer .legal-attribution a:hover
+        {
+            color: var(--site-accent);
+            text-shadow: 0 0 6px var(--site-accent);
+            background-image: repeating-linear-gradient(
+                to right,
+                currentColor 0 0.3em,
+                transparent 0.3em 0.45em
+            );
+            background-size: 0.45em 0.0625rem;
+            background-position: bottom left;
+            background-repeat: repeat-x;
+        }
+
+        footer .legal-attribution a:focus-visible
+        {
+            outline: 2px dashed var(--site-accent);
+            outline-offset: 0.125rem;
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 768px), (max-height: 450px), (hover: none) and (pointer: coarse)
+        {
+            html
+            {
+                -webkit-text-size-adjust: 100%;
+                text-size-adjust: 100%;
+            }
+
+            body
+            {
+                --site-gap: 0.625rem;
+            }
+
+            footer
+            {
+                row-gap: 0.25rem;
+                padding: 0.375rem 0;
+
+                font-size: 0.7rem;
+                letter-spacing: 0.025em;
+                line-height: 1.35;
+            }
+        }
+
+        @media (max-height: 450px)
+        {
+            body
+            {
+                --site-gap: 0.375rem;
+            }
+
+            footer
+            {
+                row-gap: 0.125rem;
+                padding: 0.25rem 0;
+            }
+        }
+
+        /* MOTION */
+
+        @media (prefers-reduced-motion: reduce)
+        {
+            .site-pixels-cell.is-on
+            {
+                animation: none;
+            }
+
+            .site-button, footer .legal-attribution a
+            {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <article class="site-error" aria-labelledby="errorTitle">
+            <h1 id="errorTitle" class="site-error-label">Error {errorCode}</h1>
+
+            <div class="site-pixels-canvas" aria-hidden="true">
+                <div class="site-pixels-grid">
+                    <span class="site-pixels-cell is-on"></span>
+                    <span class="site-pixels-cell"></span>
+                    <span class="site-pixels-cell is-on"></span>
+                    <span class="site-pixels-cell"></span>
+                    <span class="site-pixels-cell is-on"></span>
+                    <span class="site-pixels-cell"></span>
+                    <span class="site-pixels-cell is-on"></span>
+                    <span class="site-pixels-cell"></span>
+                    <span class="site-pixels-cell is-on"></span>
+                </div>
+            </div>
+
+            <hr class="site-error-divider" aria-hidden="true" />
+
+            <p class="site-error-message">{errorMessage}</p>
+
+            <a class="site-button" href="/">Return to homepage</a>
+        </article>
+    </main>
+
+    <footer>
+        <div class="copyright">
+            &copy; <span id="copyrightYear">2026</span> YourCopyright
+        </div>
+
+        <div class="legal-attribution">
+            Powered by
+            <a href="https://pixelian.dev" target="_blank" rel="noopener noreferrer">Pixelian.dev</a>
+        </div>
+    </footer>
+
+    <script>
+        document.getElementById('copyrightYear').textContent = new Date().getFullYear();
+
+        for (const link of document.querySelectorAll('a[href]'))
+        {
+            link.removeAttribute('target');
+
+            if ((link.protocol === 'http:' || link.protocol === 'https:') && link.origin !== window.location.origin)
+            {
+                link.target = '_blank';
+                link.relList.remove('opener');
+                link.relList.add('noopener', 'noreferrer');
+            }
+        }
+    </script>
+</body>
+</html>

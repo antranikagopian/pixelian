@@ -12,7 +12,16 @@ export const ICON_PIXEL = `<svg viewBox="0 0 16 16" width="1em" height="1em" ari
   <path d="M2.5 2.5h11v11h-11z" fill="currentColor"/>
 </svg>`;
 
+export const ICON_ANTRANIK = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M7 4h2v2H7z M5 6h2v2H5z M9 6h2v2H9z M3 8h2v2H3z M11 8h2v2h-2z M1 10h2v2H1z M13 10h2v2h-2z" fill="currentColor"/>
+</svg>`;
+
 /* WINDOW CONTROLS */
+
+export const ICON_HELP = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M4.5 4.8a3.5 3.5 0 1 1 5.6 2.8C8.6 8.7 8 9.2 8 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="8" cy="13.5" r="1.1" fill="currentColor"/>
+</svg>`;
 
 export const ICON_MINIMIZE = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
   <path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -28,6 +37,10 @@ export const ICON_RESTORE = `<svg viewBox="0 0 16 16" width="1em" height="1em" a
 
 export const ICON_CLOSE = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
   <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>`;
+
+export const ICON_REFRESH = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M13.5 3v4h-4M13.2 7a5.5 5.5 0 1 0 .1 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
 /* APPEARANCE */
@@ -47,6 +60,11 @@ export const ICON_MOON = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria
 export const ICON_SUN = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
   <circle cx="8" cy="8" r="2.8" fill="currentColor"/>
   <path d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3.05 3.05l1.27 1.27M11.68 11.68l1.27 1.27M3.05 12.95l1.27-1.27M11.68 4.32l1.27-1.27" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+</svg>`;
+
+export const ICON_CLOCK = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+  <path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
 /* IDENTITY & WORK */
@@ -92,10 +110,40 @@ export const ICON_LINK = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria
   <path d="m6 5 2.5-2.5a3.5 3.5 0 0 1 5 5L11 10M5 6l-2.5 2.5a3.5 3.5 0 0 0 5 5L10 11M5.5 10.5l5-5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
+export const ICON_COPY = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <rect x="5" y="5" width="9" height="9" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M11 3V2H2V11H3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+export const ICON_CHECK = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="m3 8 3.5 3.5L13 5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+export const ICON_LIST = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M2 4h1M2 8h1M2 12h1M6 4h8M6 8h8M6 12h8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+</svg>`;
+
 export const ICON_CALENDAR = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
   <rect x="1.5" y="3" width="13" height="11.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
   <path d="M5 1.5v3M11 1.5v3M1.5 6.5h13" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
   <path d="M4.5 9h1M7.5 9h1M10.5 9h1M4.5 12h1M7.5 12h1M10.5 12h1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+</svg>`;
+
+/* CRYPTO ICONS */
+
+export const ICON_CRYPTO = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M8 4 12 8 8 12 4 8Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>`;
+
+export const ICON_SOLANA = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M4 2.5h10l-2.5 2.8h-10ZM1.5 6.6h10L14 9.4H4ZM4 10.7h10l-2.5 2.8h-10Z" fill="currentColor"/>
+</svg>`;
+
+export const ICON_ETHEREUM = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M8 0.8 3.5 8.2 8 10.8 12.5 8.2Z" fill="currentColor" opacity=".75"/>
+  <path d="M8 0.8 12.5 8.2 8 10.8Z" fill="currentColor"/>
+  <path d="M3.5 9.3 8 15.2 12.5 9.3 8 12Z" fill="currentColor"/>
 </svg>`;
 
 /* SOCIAL ICONS */
@@ -282,22 +330,73 @@ export const ICON_CHEVRON_RIGHT = `<svg viewBox="0 0 16 16" width="1em" height="
   <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
+/* PLAYBACK */
+
+export const ICON_PLAY = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M5 3v10l8-5z" fill="currentColor"/>
+</svg>`;
+
+export const ICON_PAUSE = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M4 3h3v10H4z M9 3h3v10H9z" fill="currentColor"/>
+</svg>`;
+
+/* TECHNOLOGY */
+
+export const ICON_SERVER = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <rect x="1.5" y="1.5" width="13" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <rect x="1.5" y="9.5" width="13" height="5" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <circle cx="4" cy="4" r=".75" fill="currentColor"/>
+  <circle cx="4" cy="12" r=".75" fill="currentColor"/>
+  <path d="M7 4h5M7 12h5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+</svg>`;
+
+export const ICON_MONITOR = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <rect x="1.5" y="1.5" width="13" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M8 11.5v3M5 14.5h6M6 4.5 4 6.5l2 2m4-4 2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+export const ICON_GAMEPAD = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M5 4h6c2 0 2.8 1.5 3.3 4.5l.4 2.5c.4 2-1.3 2.8-2.5 1.5L10 10H6l-2.2 2.5C2.6 13.8.9 13 1.3 11l.4-2.5C2.2 5.5 3 4 5 4Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+  <path d="M5 5.5v4M3 7.5h4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="10.5" cy="6.5" r=".8" fill="currentColor"/>
+  <circle cx="12" cy="8.5" r=".8" fill="currentColor"/>
+</svg>`;
+
+export const ICON_GIT_BRANCH = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <circle cx="4" cy="3" r="1.75" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <circle cx="4" cy="13" r="1.75" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <circle cx="12" cy="3" r="1.75" fill="none" stroke="currentColor" stroke-width="1.2"/>
+  <path d="M4 4.75v6.5m8-6.5C12 9 4 6 4 11.25" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+</svg>`;
+
+export const ICON_LINUX = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M5 6V4a3 3 0 0 1 6 0v2l2 4-1 2 2 2H9l-1-1-1 1H2l2-2-1-2Z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+  <ellipse cx="8" cy="9.5" rx="2.8" ry="3.3" fill="currentColor" opacity=".3"/>
+  <circle cx="7" cy="4" r=".55" fill="currentColor"/>
+  <circle cx="9" cy="4" r=".55" fill="currentColor"/>
+  <path d="m6.5 5.5 1.5 1 1.5-1" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
 /* ICON MAP */
 
 const ICONS = Object.freeze({
     // Branding
     pixel: ICON_PIXEL,
+    antranik: ICON_ANTRANIK,
 
     // Window controls
+    help: ICON_HELP,
     minimize: ICON_MINIMIZE,
     maximize: ICON_MAXIMIZE,
     restore: ICON_RESTORE,
     close: ICON_CLOSE,
+    refresh: ICON_REFRESH,
 
     // Appearance
     palette: ICON_PALETTE,
     moon: ICON_MOON,
     sun: ICON_SUN,
+    clock: ICON_CLOCK,
 
     // Identity & work
     user: ICON_USER,
@@ -310,7 +409,15 @@ const ICONS = Object.freeze({
     phone: ICON_PHONE,
     location: ICON_LOCATION,
     link: ICON_LINK,
+    copy: ICON_COPY,
+    check: ICON_CHECK,
+    list: ICON_LIST,
     calendar: ICON_CALENDAR,
+
+    // Crypto icons
+    crypto: ICON_CRYPTO,
+    solana: ICON_SOLANA,
+    ethereum: ICON_ETHEREUM,
 
     // Social icons
     behance: ICON_BEHANCE,
@@ -358,10 +465,21 @@ const ICONS = Object.freeze({
     terminal: ICON_TERMINAL,
     warning: ICON_WARNING,
 
+    // Technology
+    server: ICON_SERVER,
+    monitor: ICON_MONITOR,
+    gamepad: ICON_GAMEPAD,
+    'git-branch': ICON_GIT_BRANCH,
+    linux: ICON_LINUX,
+
     // Navigation
     'arrow-up': ICON_ARROW_UP,
     'chevron-left': ICON_CHEVRON_LEFT,
-    'chevron-right': ICON_CHEVRON_RIGHT
+    'chevron-right': ICON_CHEVRON_RIGHT,
+
+    // Playback
+    play: ICON_PLAY,
+    pause: ICON_PAUSE
 });
 
 /* PUBLIC API */

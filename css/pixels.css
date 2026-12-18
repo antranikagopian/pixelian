@@ -1,0 +1,56 @@
+/**
+ * Shared raster grid, cell, and motion styles.
+ *
+ * @copyright Copyright (c) 2026 Antranik Agopian
+ * @license Pixelian License (see LICENSE)
+ * @author Antranik Agopian <hello@antranik.dev>
+ */
+
+/* RASTER GRID */
+
+.core-pixel-grid
+{
+    display: inline-grid;
+    font-family: 'Courier New', Courier, monospace;
+    line-height: 1;
+    vertical-align: middle;
+}
+
+.core-pixel-cell
+{
+    width: 1em;
+    height: 1em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: inherit;
+    line-height: 1;
+    color: var(--core-pixel-ghost, var(--panel-accent, #4cffb0));
+    background: transparent;
+    border: 1px solid transparent;
+    transition: background-color 0.1s ease,
+                border-color 0.1s ease,
+                color 0.1s ease;
+}
+
+.core-pixel-cell.is-filled
+{
+    color: transparent;
+    background: var(--core-pixel-bg, var(--site-text, #fff));
+    border-color: var(--core-pixel-border, var(--site-bg, #000));
+}
+
+/* MOTION */
+
+.core-pixel-no-motion .core-pixel-cell
+{
+    transition: none;
+}
+
+@media (prefers-reduced-motion: reduce)
+{
+    .core-pixel-cell
+    {
+        transition: none;
+    }
+}

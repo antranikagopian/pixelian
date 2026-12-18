@@ -9,11 +9,7 @@
 /* SITE LOADER */
 
 /**
- * Site loader fade and timeout.
- *
- * Resolves immediately when the loader is absent or already
- * hidden. The timeout prevents broken transitions from blocking
- * the caller indefinitely.
+ * Wait for the site loader with a bounded safety timeout.
  *
  * @param {number} [safetyMs=3000] - Timeout in milliseconds.
  * @returns {Promise<void>}
@@ -24,24 +20,32 @@ export function waitForLoaderHidden(safetyMs = 3000)
     {
         const loader = document.getElementById('siteLoader');
 
-        if (!loader) return resolve();
-
-        if (loader.classList.contains('hidden') && getComputedStyle(loader).opacity === '0')
+        if (!loader || getComputedStyle(loader).opacity === '0')
         {
             return resolve();
         }
 
-        const onEnd = (e) =>
+        let timer = null;
+
+        const finish = () =>
         {
-            if (e.target !== loader || e.propertyName !== 'opacity') return;
+            clearTimeout(timer);
 
             loader.removeEventListener('transitionend', onEnd);
             resolve();
         };
 
+        const onEnd = event =>
+        {
+            if (event.target !== loader || event.propertyName !== 'opacity') return;
+            if (getComputedStyle(loader).opacity !== '0') return;
+
+            finish();
+        };
+
         loader.addEventListener('transitionend', onEnd);
 
-        setTimeout(resolve, safetyMs);
+        timer = setTimeout(finish, safetyMs);
     });
 }
 
@@ -82,8 +86,8 @@ export function waitForLoaderGone()
 /**
  * Stylesheet loading and deduplication.
  *
- * Existing links resolve immediately without waiting for their
- * load state. Newly inserted links resolve on successful load.
+ * Root-relative CSS paths use the active release prefix when
+ * configured. Existing links resolve immediately.
  *
  * @param {string} href - Stylesheet URL.
  * @returns {Promise<void>}
@@ -91,6 +95,9 @@ export function waitForLoaderGone()
  */
 export function loadCSS(href)
 {
+    const prefix = document.documentElement.dataset.assetPrefix || '';
+    if (prefix && href.startsWith('/css/')) href = prefix + href;
+
     if (document.querySelector(`link[rel="stylesheet"][href="${href}"]`))
     {
         return Promise.resolve();
