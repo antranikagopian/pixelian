@@ -12,6 +12,10 @@ The name combines *pixel* with the Armenian surname suffix *-ian*, representing 
 - Maintenance mode with UTC completion estimates, revised estimates, custom messages, and refresh controls.
 - Configurable module placement, dependency checks, and scoped JSON placeholders.
 - Shared services for HTTP requests, browser storage, status polling, and Server-Sent Events (SSE).
+- Shared timers, item rotation, and pixel rendering utilities.
+- Reusable action buttons, clipboard feedback, and theme-aware tag presentation.
+- Deployment update detection with visitor-controlled refresh behavior.
+- Optional standalone domain forwarding and HTTP error pages.
 
 ## Requirements
 
@@ -38,7 +42,7 @@ Open [localhost:8000](http://localhost:8000) to view the site. Use the setup scr
 | `data/placeholders.json` | Optional project-wide placeholders.                                |
 | `index.php`              | Page metadata, loader settings, and navigation error messages.     |
 
-This development version requires `schemaVersion` in `data/site.json` to be the integer `3`. When upgrading an existing site, follow the [schema migration instructions](docs/configuration.md#schema-migration).
+The `schemaVersion` in `data/site.json` must match `CORE_SITE_DATA_SCHEMA` in `js/core/config.js`. When upgrading an existing site, follow the [schema migration instructions](docs/configuration.md#schema-migration).
 
 ## Scope
 

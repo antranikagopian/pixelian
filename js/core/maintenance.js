@@ -160,10 +160,9 @@ function showDetails()
 }
 
 /**
- * Active estimate and expiry state. An elapsed estimate carries an expiry marker.
+ * Display the active estimate and its expiry state.
  *
- * @param {boolean} expired - Whether the active estimate has passed.
- * @returns {void}
+ * @param {boolean} expired - Whether the estimate has passed.
  */
 function showEstimate(expired)
 {
@@ -231,8 +230,8 @@ function showExpired()
 }
 
 /**
- * Deadline countdown and expiry. At expiry, offer manual refresh 
- * and schedule an automatic refresh when enabled and eligible for 
+ * Deadline countdown and expiry. At expiry, offer manual refresh
+ * and schedule an automatic refresh when enabled and eligible for
  * the current deadline.
  *
  * @returns {void}
@@ -311,11 +310,21 @@ function updateClock()
         delayMs: _settings.delayMs,
         refreshKey: key,
 
+        /**
+         * Display the remaining refresh delay.
+         *
+         * @param {number} seconds - Remaining seconds.
+         */
         onTick(seconds)
         {
             secondsLabel.textContent = `${seconds}s`;
         },
 
+        /**
+         * Recheck refresh eligibility against the active estimate.
+         *
+         * @returns {boolean} Whether refresh remains eligible.
+         */
         beforeNavigate()
         {
             return _settings.autoRefresh
@@ -323,6 +332,9 @@ function updateClock()
                 && Date.now() >= _settings.targetMs;
         },
 
+        /**
+         * Restore the expired estimate when refresh is blocked.
+         */
         onBlocked()
         {
             stopRefresh();
@@ -357,8 +369,8 @@ cancelButton.addEventListener('click', () =>
 /* STATUS */
 
 /**
- * Settings from a successful status check. A changed deadline 
- * clears a previous cancellation. A message update alone preserves 
+ * Settings from a successful status check. A changed deadline
+ * clears a previous cancellation. A message update alone preserves
  * the active refresh countdown.
  *
  * @param {Object} raw - Current maintenance configuration.
@@ -442,9 +454,7 @@ async function checkStatus()
 /* LIFECYCLE */
 
 /**
- * Maintenance clock and status polling. Repeated calls reuse the active timers.
- *
- * @returns {void}
+ * Start maintenance timing and polling without duplicating timers.
  */
 function start()
 {
@@ -457,7 +467,7 @@ function start()
 }
 
 /**
- * Cleanup on page suspension. Page departure or caching ends timers, 
+ * Cleanup on page suspension. Page departure or caching ends timers,
  * pending navigation, and the status request.
  *
  * @returns {void}

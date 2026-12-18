@@ -10,7 +10,7 @@
 
 /**
  * Installation-scoped storage key.
- * 
+ *
  * @param {string} name - Key within the installation.
  * @returns {string} Installation-specific storage key.
  * @throws {Error} If the page has no storage prefix.
@@ -29,7 +29,7 @@ export function siteStorageKey(name)
 
 /**
  * Saved appearance choice.
- * 
+ *
  * @param {boolean|null} [defaultValue=null] - Missing-key default.
  * @returns {boolean|null} The choice, default, or null on failure.
  */
@@ -50,7 +50,7 @@ export function readAppearanceChoice(defaultValue = null)
 
 /**
  * Appearance persistence eligibility.
- * 
+ *
  * @returns {boolean} Whether appearance saving is enabled.
  */
 export function canSaveAppearance()
@@ -60,7 +60,7 @@ export function canSaveAppearance()
 
 /**
  * Appearance choice and opt-out cleanup. Opting out clears saved appearance for this site.
- * 
+ *
  * @param {boolean} enabled - Whether to remember appearance.
  * @returns {boolean} Whether the update completed.
  */
@@ -82,12 +82,15 @@ export function setAppearanceSaving(enabled)
         localStorage.removeItem(siteStorageKey('panelTheme'));
 
         const panelPrefix = siteStorageKey('panel:');
+        const themePrefix = siteStorageKey('theme:');
 
         for (let i = localStorage.length - 1; i >= 0; i--)
         {
             const name = localStorage.key(i);
+            const isPanelState = name?.startsWith(panelPrefix) && name.endsWith(':state');
+            const isTheme = name?.startsWith(themePrefix);
 
-            if (name?.startsWith(panelPrefix) && name.endsWith(':state'))
+            if (isPanelState || isTheme)
             {
                 localStorage.removeItem(name);
             }
@@ -164,7 +167,7 @@ export function writeJSON(key, value)
 
 /**
  * Storage key removal. No-op when storage is unavailable.
- * 
+ *
  * @param {string} key
  */
 export function removeKey(key)
@@ -181,7 +184,7 @@ export function removeKey(key)
 /**
  * Stored numeric value. Returns null when the key is
  * absent, storage is unavailable, or the value does not parse.
- * 
+ *
  * @param {string} key
  * @returns {number|null}
  */
@@ -203,7 +206,7 @@ export function readNumber(key)
 
 /**
  * Numeric storage. Returns false on failure.
- * 
+ *
  * @param {string} key
  * @param {number} value
  * @returns {boolean}
@@ -224,17 +227,14 @@ export function writeNumber(key, value)
 /* RATE LIMIT */
 
 /**
- * Persistent rate limiter. The limiter tracks the timestamp of the 
- * last successful acquisition and rejects new acquisitions inside the window.
+ * Persistent rate limiter based on the last acquisition timestamp.
  *
- * Acquire is synchronous and writes the timestamp before returning,
- * so two tabs on the same tick cannot both pass. localStorage has no
- * cross-tab transaction, so there is still a sub-millisecond race
- * window; acceptable for API polling.
+ * Acquisition is not atomic across tabs. Storage failures can
+ * prevent subsequent calls from enforcing the interval.
  *
  * @param {string} key - Storage key for the timestamp.
  * @param {number} intervalMs - Minimum ms between acquisitions.
- * @returns {{tryAcquire: (force?: boolean) => boolean, reset: () => void}}
+ * @returns {{tryAcquire: Function, reset: Function}} Limiter controls.
  */
 export function createRateLimiter(key, intervalMs)
 {
@@ -251,6 +251,9 @@ export function createRateLimiter(key, intervalMs)
             writeNumber(key, now);
             return true;
         },
+        /**
+         * Remove the saved acquisition timestamp.
+         */
         reset()
         {
             removeKey(key);

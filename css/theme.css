@@ -197,7 +197,10 @@
     visibility: hidden;
     transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
     font-family: var(--site-font-family);
+    box-sizing: border-box;
     overflow-x: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     left: 0;
     right: auto;
     transform: scale(0.95);

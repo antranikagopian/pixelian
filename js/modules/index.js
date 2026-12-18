@@ -13,6 +13,7 @@ import { readInlineData } from '../core/data.js';
 /* CONSTANTS */
 
 const FALLBACK = ['card'];
+const RESERVED_NAMES = new Set(['site', 'modules', 'placeholders']);
 
 /* PUBLIC API */
 
@@ -24,9 +25,20 @@ if (configuredModules != null && !hasModuleList)
 {
     console.warn('[modules] Expected an array. Using the default module list.');
 }
-const _active = _raw
-    .map(entry => typeof entry === 'string' ? { name: entry } : entry)
-    .filter(entry => typeof entry?.name === 'string' && /^[a-z0-9_-]+$/i.test(entry.name));
+const _active = [];
+const _seen = new Set();
+
+for (const rawEntry of _raw)
+{
+    const entry = typeof rawEntry === 'string' ? { name: rawEntry } : rawEntry;
+    const name = entry?.name;
+
+    if (typeof name !== 'string' || !/^[a-z0-9_-]+$/i.test(name)) continue;
+    if (RESERVED_NAMES.has(name) || _seen.has(name)) continue;
+
+    _seen.add(name);
+    _active.push(entry);
+}
 
 const _loaded = await Promise.all(
     _active.map(async (entry) =>
@@ -52,11 +64,11 @@ const _loaded = await Promise.all(
 );
 
 /**
- * Modules to load at boot, in the order listed in data/modules.json.
- * Modules not present on disk are silently skipped. Each descriptor
- * carries a `mount` object with target/position from the manifest
- * entry (or undefined when the entry was a plain string).
+ * Imported module descriptors in registration order.
  *
- * @type {Array<{ name: string, config: Object, init: Function, mount: { target?: string, position?: string } }>}
+ * Failed manifest imports are logged and skipped. Each descriptor
+ * includes the configured target and position.
+ *
+ * @type {Object[]}
  */
 export const MODULE_LIST = _loaded.filter(Boolean);

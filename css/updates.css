@@ -1,0 +1,76 @@
+/**
+ * Transient deployment update dialog and refresh countdown.
+ *
+ * @copyright Copyright (c) 2026 Antranik Agopian
+ * @license Pixelian License (see LICENSE)
+ * @author Antranik Agopian <hello@antranik.dev>
+ */
+
+.core-panel-window.core-update
+{
+    box-sizing: border-box;
+    width: min(30rem, var(--panel-window-available-width));
+    min-width: min(20rem, var(--panel-window-available-width));
+    max-width: var(--panel-window-available-width);
+}
+
+.core-update .core-panel-header
+{
+    border-bottom: 0;
+}
+
+.core-update .core-panel-content
+{
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 1.25rem 1rem;
+    text-align: center;
+}
+
+.core-update .core-update-heading
+{
+    margin: 0;
+    color: var(--panel-text);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.core-update-accent, .core-update-seconds
+{
+    color: var(--panel-accent);
+    font-weight: 600;
+}
+
+.core-update-seconds
+{
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.core-update .core-update-message, .core-update .core-update-countdown
+{
+    margin: 0;
+    color: rgba(var(--panel-text-rgb), 0.72);
+    font-size: var(--fs-ui-md);
+    line-height: 1.55;
+    opacity: 1;
+    overflow-wrap: anywhere;
+}
+
+.core-update .core-update-countdown
+{
+    margin-top: 0.5rem;
+}
+
+.core-update-actions
+{
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+}

@@ -27,6 +27,7 @@ Choose the rendering method according to where the value will appear.
 | Links, resources, and redirects | Use `isSafeUrl()` to check the protocol. Its defaults allow HTTP and HTTPS, including URLs on other origins. Check the resolved origin separately when a destination must stay on the site. |
 | Footer HTML                     | Supply trusted content for `copyright` and `attribution` in `data/site.json`. Both fields accept HTML.                                                                                      |
 | JSON placeholders               | Validate the resolved value for its intended use. For example, check a resolved link with `isSafeUrl()` before assigning it to `href`.                                                      |
+| Navigation links                | Apply the shared `setLinkTarget()` helper to dynamically created anchors and links in rendered HTML.                                                                                        |
 
 ## Requests and public data
 

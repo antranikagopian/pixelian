@@ -23,7 +23,7 @@ footer .taskbar
     --taskbar-button-max-width: 14rem;
     --taskbar-button-height: 2.5rem;
     --taskbar-icon-size: 1rem;
-    --taskbar-scroll-width: 1.5rem;
+    --taskbar-scroll-width: var(--taskbar-button-height);
     --taskbar-button-gap: 0.625rem;
     --taskbar-close-width: 1.75rem;
 }
@@ -38,11 +38,8 @@ footer .taskbar
     align-items: center;
     gap: 0.75rem;
 
-    background: var(--site-taskbar-bg);
-    border: 1px solid var(--site-taskbar-border);
-    border-radius: 0.75rem;
-    box-shadow: none;
-    padding: 0.5rem 0.75rem;
+    background: transparent;
+    padding: 0.25rem 0;
 
     z-index: 100;
     width: fit-content;
@@ -119,8 +116,8 @@ footer .taskbar
     padding: 0;
     box-sizing: border-box;
 
-    background: transparent;
-    border: 1px solid transparent;
+    background: var(--site-button-bg);
+    border: 1px solid var(--site-button-border);
     border-radius: var(--site-radius-sm, 0.25rem);
 
     color: var(--site-accent);
@@ -143,7 +140,13 @@ footer .taskbar
 .taskbar-scroll-button:not([aria-disabled="true"]):hover
 {
     background: var(--site-button-hover);
-    border-color: var(--site-button-border);
+    border-color: var(--site-accent);
+}
+
+.taskbar-scroll-button:not([aria-disabled="true"]):active
+{
+    background: var(--site-button-active);
+    border-color: var(--site-accent);
 }
 
 .taskbar-scroll-button[aria-disabled="true"]
@@ -489,12 +492,12 @@ footer .taskbar
 
 /* MOBILE */
 
-@media (max-width: 600px)
+@media (max-width: 600px), (max-height: 450px)
 {
     footer .taskbar
     {
-        width: calc(100% + 2rem);
-        max-width: calc(100% + 2rem);
+        width: 100%;
+        max-width: min(100%, 62.5rem);
     }
 
     #taskbar, .core-taskbar-group-popup
@@ -502,7 +505,6 @@ footer .taskbar
         --taskbar-button-max-width: 9rem;
         --taskbar-button-height: 2rem;
         --taskbar-icon-size: 0.85rem;
-        --taskbar-scroll-width: 1.25rem;
         --taskbar-button-gap: 0.375rem;
         --taskbar-close-width: 1.5rem;
     }
@@ -550,6 +552,17 @@ footer .taskbar
     #taskbar .theme-trigger-label
     {
         display: none;
+    }
+}
+
+/* SHORT VIEWPORTS */
+
+@media (max-height: 450px)
+{
+    #taskbar
+    {
+        min-height: 2.5rem;
+        padding: 0.25rem;
     }
 }
 

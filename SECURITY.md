@@ -15,7 +15,7 @@ Omit credentials, tokens, and unnecessary personal information.
 
 ## Supported versions
 
-Security fixes target the latest supported minor release. The latest published release is `3.0.0`. Entries under `[Unreleased]` describe the development version. See the [CHANGELOG](CHANGELOG.md).
+Security fixes target the latest supported minor release. See the [CHANGELOG](CHANGELOG.md) for published releases and unreleased changes.
 
 ## Scope
 

@@ -49,8 +49,8 @@ if (trigger && mount)
 
 /* HELPER */
 
-/** 
- * Configured label or fallback. 
+/**
+ * Configured label or fallback.
  */
 function getPrivacyText(key, fallback)
 {
@@ -66,8 +66,8 @@ function getPrivacyText(key, fallback)
 
 /* FOOTER INDICATOR */
 
-/** 
- * Privacy highlight before first use. 
+/**
+ * Privacy highlight before first use.
  */
 function updatePrivacyIndicator()
 {
@@ -80,7 +80,7 @@ function updatePrivacyIndicator()
 
 /**
  * Privacy panel focus. An open panel directs focus to its message.
- * 
+ *
  * @returns {void}
  */
 function openPrivacy()
@@ -112,8 +112,7 @@ function openPrivacy()
     panel.element.setAttribute('role', 'dialog');
     panel.element.setAttribute('aria-label', 'Privacy settings');
 
-    // Geometry restoration during mount. 
-    // The setting must precede mounting to suppress geometry restoration.
+    // Set persistence before mounting to prevent geometry restoration.
     panel.element.setAttribute('data-transient', '');
 
     const question = document.createElement('h2');
@@ -206,7 +205,7 @@ function openPrivacy()
 
     /**
      * Preference application before closure.
-     * 
+     *
      * @param {boolean} allowed - Whether to save appearance settings.
      * @returns {void}
      */

@@ -4,11 +4,29 @@
     "tagline": "YourTagline",
     "showBrand": true,
     "showTagline": true,
-    "pixelPatterns": 
+    "startupWindow": null,
+    "panelDefaults":
+    {
+        "enabled": true,
+        "showFrame": true,
+        "showHeader": true,
+        "draggable": true,
+        "showMinimize": true,
+        "showMaximize": true,
+        "showInTaskbar": true,
+        "persistInTaskbar": false,
+        "startClosed": false,
+        "autoExpand": true,
+        "autoMaximizeMobile": true,
+        "zIndexBase": 3000,
+        "minWidth": 260,
+        "minHeight": 80
+    },
+    "pixelPatterns":
     {
         "default": [1,1,1,1,1,1,1],
         "error": [1,0,1,0,1,0,1,0,1],
-        "maintenance": 
+        "maintenance":
         [
             1,0,0,0,0,0,1,
             1,1,0,0,0,1,1,
@@ -19,17 +37,22 @@
             1,0,0,0,0,0,1
         ]
     },
-    "maintenance": 
+    "maintenance":
     {
         "enabled": false,
         "setAt": null,
         "modifiedAt": null,
         "message": "",
-        "refresh": 
+        "refresh":
         {
             "enabled": true,
             "delayMs": 10000
         }
+    },
+    "updates":
+    {
+        "enabled": true,
+        "autoRefresh": true
     },
     "privacy":
     {
@@ -37,6 +60,6 @@
         "savingOn": "This browser remembers your theme and window layout for future visits.\n\nTurn off saving to delete these preferences. Your browser will remember that saving is off."
     },
     "copyright": "&copy; {year} YourCopyright",
-    "attribution": "Powered by <a href=\"https://pixelian.dev\" target=\"_blank\" rel=\"noopener\">Pixelian.dev</a>",
+    "attribution": "Powered by <a href=\"https://pixelian.dev\" target=\"_blank\" rel=\"noopener noreferrer\">Pixelian.dev</a>",
     "showAttribution": true
 }

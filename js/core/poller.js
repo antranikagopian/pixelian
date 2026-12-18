@@ -30,6 +30,11 @@ export function createStatusPoller({ url, intervalMs = 300000, timeoutMs = 15000
     let nextRequestId = 0;
     let latestSuccessId = 0;
     let latestSuccess = null;
+    /**
+     * Read the validated cached status.
+     *
+     * @returns {Object|null} Cached status or null.
+     */
     function readCache()
     {
         const envelope = readJSON(cacheKey, {
@@ -40,6 +45,12 @@ export function createStatusPoller({ url, intervalMs = 300000, timeoutMs = 15000
     }
 
     return {
+        /**
+         * Fetch validated status or return the cached fallback.
+         *
+         * @param {boolean} [force=false] - Bypass the interval.
+         * @returns {Promise<Object|null>} Status result or null.
+         */
         async fetch(force = false)
         {
             if (!url) return null;

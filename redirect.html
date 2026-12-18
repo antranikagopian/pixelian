@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<!--
+    Standalone domain forwarding card.
+
+    @copyright Copyright (c) 2026 Antranik Agopian
+    @license Pixelian License (see LICENSE)
+    @author Antranik Agopian <hello@antranik.dev>
+-->
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, follow" />
+
+    <title>YourDomain</title>
+
+    <style>
+        /* VARIABLES */
+
+        :root
+        {
+            color-scheme: dark;
+
+            --site-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            --site-font-size-base: 1rem;
+            --fs-ui-sm: 0.75rem;
+
+            --site-bg: #000000;
+            --site-text: #ffffff;
+            --site-text-rgb: 255, 255, 255;
+            --site-accent: #4cffb0;
+            --site-copyright: rgba(255, 255, 255, 0.7);
+
+            --site-gap: 1rem;
+            --site-radius-sm: 0.25rem;
+            --site-radius-md: 0.375rem;
+            --site-transition-fast: 0.15s ease;
+
+            --panel-bg: rgba(25, 25, 25, 0.95);
+            --panel-border: rgba(255, 255, 255, 0.15);
+            --panel-btn-border: rgba(255, 255, 255, 0.25);
+            --panel-btn-hover-bg: rgba(255, 255, 255, 0.15);
+
+            --panel-shadow:
+                0 10px 30px rgba(0, 0, 0, 0.7),
+                0 0 0 1px rgba(255, 255, 255, 0.1),
+                0 0 15px rgba(76, 255, 176, 0.2);
+
+            --site-redirect-continue-bg: #4cffb0;
+            --site-redirect-continue-text: #000000;
+            --site-redirect-continue-hover-bg: rgba(76, 255, 176, 0.15);
+            --site-redirect-countdown-shadow: 0 0 8px rgba(76, 255, 176, 0.2);
+        }
+
+        @media (prefers-color-scheme: light)
+        {
+            :root
+            {
+                color-scheme: light;
+
+                --site-bg: #f5f5f7;
+                --site-text: #000000;
+                --site-text-rgb: 0, 0, 0;
+                --site-accent: #0066cc;
+                --site-copyright: rgba(0, 0, 0, 0.7);
+
+                --panel-bg: rgba(245, 245, 245, 0.9);
+                --panel-border: rgba(0, 0, 0, 0.15);
+                --panel-btn-border: rgba(0, 0, 0, 0.3);
+                --panel-btn-hover-bg: rgba(0, 0, 0, 0.12);
+
+                --panel-shadow:
+                    0 10px 30px rgba(0, 0, 0, 0.2),
+                    0 0 0 1px rgba(0, 0, 0, 0.1),
+                    0 0 15px rgba(0, 102, 204, 0.2);
+
+                --site-redirect-continue-bg: #167338;
+                --site-redirect-continue-text: #ffffff;
+                --site-redirect-continue-hover-bg: rgba(22, 115, 56, 0.12);
+                --site-redirect-countdown-shadow: 0 0 8px rgba(0, 102, 204, 0.15);
+            }
+        }
+
+        /* BASE */
+
+        *
+        {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        [hidden]
+        {
+            display: none !important;
+        }
+
+        body
+        {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: 1fr auto;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding:
+                max(var(--site-gap), env(safe-area-inset-top, 0px))
+                max(var(--site-gap), env(safe-area-inset-right, 0px))
+                max(var(--site-gap), env(safe-area-inset-bottom, 0px))
+                max(var(--site-gap), env(safe-area-inset-left, 0px));
+
+            background: var(--site-bg);
+            color: var(--site-text);
+            font-family: var(--site-font-family);
+            font-size: var(--site-font-size-base);
+        }
+
+        main
+        {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-width: 0;
+            padding-block: var(--site-gap);
+        }
+
+        /* REDIRECT CARD */
+
+        .site-redirect
+        {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.25rem;
+            width: 100%;
+            max-width: 21rem;
+            padding: 1.5rem 1rem;
+
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: var(--site-radius-md);
+            box-shadow: var(--panel-shadow);
+            -webkit-backdrop-filter: blur(0.5rem);
+            backdrop-filter: blur(0.5rem);
+
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+
+        .site-redirect-message
+        {
+            max-width: 20rem;
+        }
+
+        .site-redirect-headline
+        {
+            margin-bottom: 0.5rem;
+
+            color: var(--site-accent);
+            font-size: 1.2rem;
+            font-weight: 400;
+            letter-spacing: 0.04em;
+            line-height: 1.35;
+        }
+
+        .site-redirect-body
+        {
+            font-size: 0.9rem;
+            line-height: 1.55;
+            opacity: 0.72;
+        }
+
+        /* BUTTONS */
+
+        .site-button
+        {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.375rem;
+            padding: 0.4rem 0.85rem;
+
+            appearance: none;
+            background: rgba(var(--site-text-rgb), 0.08);
+            border: 1px solid var(--panel-btn-border);
+            border-radius: var(--site-radius-sm);
+            color: var(--site-text);
+
+            font-family: var(--site-font-family);
+            font-size: var(--fs-ui-sm);
+            font-weight: 400;
+            line-height: 1.4;
+            text-align: center;
+            text-decoration: none;
+            cursor: pointer;
+
+            transition:
+                background-color var(--site-transition-fast),
+                border-color var(--site-transition-fast),
+                color var(--site-transition-fast);
+        }
+
+        .site-button:hover
+        {
+            background: var(--panel-btn-hover-bg);
+            border-color: var(--site-accent);
+            color: var(--site-accent);
+        }
+
+        .site-button:focus-visible
+        {
+            outline: 2px dashed var(--site-accent);
+            outline-offset: 0.125rem;
+        }
+
+        .site-redirect-continue
+        {
+            width: 100%;
+            min-height: 2.75rem;
+
+            background: var(--site-redirect-continue-bg);
+            border-color: var(--site-redirect-continue-bg);
+            color: var(--site-redirect-continue-text);
+        }
+
+        .site-redirect-continue:hover
+        {
+            background: var(--site-redirect-continue-hover-bg);
+            border-color: var(--site-redirect-continue-bg);
+            color: var(--site-redirect-continue-bg);
+        }
+
+        .site-redirect-continue:focus-visible
+        {
+            outline-color: var(--site-redirect-continue-bg);
+        }
+
+        /* REDIRECTION */
+
+        .site-redirect-controls
+        {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.375rem;
+        }
+
+        .site-redirect-status
+        {
+            color: rgba(var(--site-text-rgb), 0.72);
+            font-size: 0.8125rem;
+            line-height: 1.55;
+        }
+
+        .site-redirect-countdown
+        {
+            color: var(--site-accent);
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            font-feature-settings: "tnum";
+            white-space: nowrap;
+            text-shadow: var(--site-redirect-countdown-shadow);
+        }
+
+        /* ACCESSIBILITY */
+
+        .sr-only
+        {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+
+        /* FOOTER */
+
+        footer
+        {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            row-gap: 0.375rem;
+            padding: var(--site-gap) 1rem;
+
+            background: var(--site-bg);
+            color: var(--site-copyright);
+            font-size: calc(var(--site-font-size-base) * 0.8125);
+            letter-spacing: 0.05em;
+            line-height: 1.4;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+
+        footer .legal-attribution a
+        {
+            color: inherit;
+            text-decoration: none;
+            padding-bottom: 0.125rem;
+            transition:
+                color var(--site-transition-fast),
+                text-shadow var(--site-transition-fast);
+        }
+
+        footer .legal-attribution a:hover
+        {
+            color: var(--site-accent);
+            text-shadow: 0 0 6px var(--site-accent);
+            background-image: repeating-linear-gradient(
+                to right,
+                currentColor 0 0.3em,
+                transparent 0.3em 0.45em
+            );
+            background-size: 0.45em 0.0625rem;
+            background-position: bottom left;
+            background-repeat: repeat-x;
+        }
+
+        footer .legal-attribution a:focus-visible
+        {
+            outline: 2px dashed var(--site-accent);
+            outline-offset: 0.125rem;
+        }
+
+        /* RESPONSIVE */
+
+        @media (max-width: 768px), (max-height: 450px), (hover: none) and (pointer: coarse)
+        {
+            html
+            {
+                -webkit-text-size-adjust: 100%;
+                text-size-adjust: 100%;
+            }
+
+            body
+            {
+                --site-gap: 0.625rem;
+            }
+
+            footer
+            {
+                row-gap: 0.25rem;
+                padding: 0.375rem 0;
+
+                font-size: 0.7rem;
+                letter-spacing: 0.025em;
+                line-height: 1.35;
+            }
+        }
+
+        @media (max-height: 450px)
+        {
+            body
+            {
+                --site-gap: 0.375rem;
+            }
+
+            footer
+            {
+                row-gap: 0.125rem;
+                padding: 0.25rem 0;
+            }
+        }
+
+        /* MOTION */
+
+        @media (prefers-reduced-motion: reduce)
+        {
+            .site-button, footer .legal-attribution a
+            {
+                transition: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main>
+        <article class="site-redirect" aria-labelledby="destinationTitle">
+            <div class="site-redirect-message">
+                <h1 id="destinationTitle" class="site-redirect-headline">YourDomain</h1>
+
+                <p class="site-redirect-body">Remember this address.</p>
+            </div>
+
+            <a id="destination" class="site-button site-redirect-continue" href="https://YourDomain/" target="_blank" rel="noopener noreferrer">
+                Continue <span aria-hidden="true">&rarr;</span>
+            </a>
+
+            <div id="redirect" class="site-redirect-controls" hidden>
+                <p id="redirectStatus" class="site-redirect-status" aria-hidden="true" hidden></p>
+
+                <button id="redirectToggle" class="site-button" type="button">
+                    Start automatic redirect
+                </button>
+            </div>
+
+            <noscript>
+                <p class="site-redirect-status">Automatic redirect requires JavaScript. Use Continue to proceed.</p>
+            </noscript>
+
+            <p id="announcement" class="sr-only" role="status"></p>
+        </article>
+    </main>
+
+    <footer>
+        <div class="copyright">
+            &copy; <span id="copyrightYear">2026</span> YourCopyright
+        </div>
+
+        <div class="legal-attribution">
+            Powered by
+            <a href="https://pixelian.dev" target="_blank" rel="noopener noreferrer">Pixelian.dev</a>
+        </div>
+    </footer>
+
+    <script type="application/json" id="pageConfig">
+        {
+            "redirect":
+            {
+                "autoStart": true,
+                "delaySeconds": 30
+            }
+        }
+    </script>
+
+    <script>
+        /* CONFIG */
+
+        /**
+         * Read the embedded page configuration.
+         *
+         * @returns {Object} Configuration or an empty object.
+         */
+        function readConfig()
+        {
+            try
+            {
+                return JSON.parse(document.getElementById('pageConfig').textContent) ?? {};
+            }
+            catch
+            {
+                return {};
+            }
+        }
+
+        /* REDIRECT */
+
+        /**
+         * Enable cancellable deadline-based navigation.
+         *
+         * @param {Object} [options] - Redirect configuration.
+         * @param {boolean} [options.autoStart=false] - Start on load.
+         * @param {number} [options.delaySeconds=5]
+         *   Navigation delay in seconds.
+         */
+        function initRedirect(options = {})
+        {
+            const destination = document.getElementById('destination');
+
+            if (destination.hostname === window.location.hostname) return;
+
+            const controls = document.getElementById('redirect');
+            const toggle = document.getElementById('redirectToggle');
+            const status = document.getElementById('redirectStatus');
+            const announcement = document.getElementById('announcement');
+
+            const seconds = Number.isInteger(options.delaySeconds) && options.delaySeconds >= 1 && options.delaySeconds <= 3600 ? options.delaySeconds : 5;
+            const startLabel = `Start redirect (${seconds}s)`;
+
+            const countdown = document.createElement('span');
+            countdown.className = 'site-redirect-countdown';
+
+            let timer = null;
+            let deadline = 0;
+            let running = false;
+
+            /**
+             * Cancel pending navigation.
+             */
+            function stop()
+            {
+                if (!running) return;
+
+                clearTimeout(timer);
+
+                timer = null;
+                running = false;
+
+                toggle.textContent = startLabel;
+                status.hidden = true;
+                announcement.textContent = 'Automatic redirect cancelled.';
+            }
+
+            /**
+             * Update remaining time and navigate at expiry.
+             */
+            function tick()
+            {
+                if (!running) return;
+
+                if (document.hidden)
+                {
+                    stop();
+                    return;
+                }
+
+                const remaining = Math.max(0, deadline - performance.now());
+
+                if (remaining === 0)
+                {
+                    timer = null;
+                    running = false;
+
+                    toggle.textContent = startLabel;
+                    status.textContent = 'Opening website...';
+                    announcement.textContent = status.textContent;
+
+                    window.location.replace(destination.href);
+                    return;
+                }
+
+                const count = Math.ceil(remaining / 1000);
+
+                countdown.textContent = `${count}s`;
+
+                timer = setTimeout(tick, Math.max(1, remaining - (count - 1) * 1000));
+            }
+
+            /**
+             * Start navigation from a new deadline.
+             */
+            function start()
+            {
+                if (running || document.hidden) return;
+
+                deadline = performance.now() + seconds * 1000;
+                running = true;
+
+                toggle.textContent = 'Cancel';
+                status.replaceChildren('Redirecting in ', countdown);
+                status.hidden = false;
+
+                announcement.textContent = `Redirecting in ${seconds} seconds. Use Cancel to stop.`;
+
+                tick();
+            }
+
+            toggle.textContent = startLabel;
+
+            toggle.addEventListener('click', () =>
+            {
+                if (running) stop();
+                else start();
+            });
+
+            destination.addEventListener('focus', stop);
+            destination.addEventListener('click', stop);
+
+            document.addEventListener('visibilitychange', () =>
+            {
+                if (document.hidden) stop();
+            });
+
+            window.addEventListener('pagehide', stop);
+
+            controls.hidden = false;
+
+            if (options.autoStart === true && document.activeElement !== destination)
+            {
+                start();
+            }
+        }
+
+        /* INIT */
+
+        const config = readConfig();
+
+        document.getElementById('copyrightYear').textContent = new Date().getFullYear();
+
+        for (const link of document.querySelectorAll('a[href]'))
+        {
+            link.removeAttribute('target');
+
+            if ((link.protocol === 'http:' || link.protocol === 'https:') && link.origin !== window.location.origin)
+            {
+                link.target = '_blank';
+                link.relList.remove('opener');
+                link.relList.add('noopener', 'noreferrer');
+            }
+        }
+
+        initRedirect(config.redirect ?? {});
+    </script>
+</body>
+</html>

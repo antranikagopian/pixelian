@@ -8,7 +8,7 @@
 
 /* IMPORTS */
 
-import { isSafeUrl } from './security.js';
+import { isSafeUrl, setLinkTarget } from './security.js';
 
 /* CONSTANTS */
 
@@ -188,11 +188,6 @@ export function sanitizeHTML(html, rules = {})
             {
                 const value = String(attr.value || '').trim();
 
-                if (value.startsWith('#') || value.startsWith('/') || value.startsWith('./') || value.startsWith('../'))
-                {
-                    continue;
-                }
-
                 if (!isSafeUrl(value, { allowedProtocols: [...allowedProtocols].map(p => p.endsWith(':') ? p : `${p}:`) }))
                 {
                     node.removeAttribute(attr.name);
@@ -200,11 +195,9 @@ export function sanitizeHTML(html, rules = {})
             }
         }
 
-        // Source page isolation for opened links.
         if (tag === 'a')
         {
-            node.setAttribute('rel', 'noopener noreferrer');
-            node.setAttribute('target', '_blank');
+            setLinkTarget(node);
         }
     }
 

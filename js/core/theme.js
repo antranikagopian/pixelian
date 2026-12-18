@@ -1,5 +1,5 @@
 /**
- * Site and panel theme management, persistence, and selection.
+ * Theme management, registration, persistence, and selection.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
@@ -8,9 +8,15 @@
 
 /* IMPORTS */
 
-import { ICON_PALETTE, ICON_SUN, ICON_MOON } from './icons.js';
+import { ICON_PALETTE, ICON_SUN, ICON_MOON, renderIcon } from './icons.js';
 import { EVENTS } from './events.js';
 import { canSaveAppearance, siteStorageKey } from './storage.js';
+import { clamp } from './utils.js';
+import { TimerScope } from './timers.js';
+
+/* STATE */
+
+const _themeGroups = new Map();
 
 /* HELPERS */
 
@@ -53,8 +59,105 @@ function writeTheme(key, value)
 
 /* PUBLIC API */
 
+/**
+ * Register an independent theme group with appearance persistence.
+ *
+ * @param {Object} config - Theme group configuration.
+ * @param {string} config.id - Unique lowercase identifier.
+ * @param {string} config.label - Group label.
+ * @param {Object[]} config.options - Values, labels, and icon names.
+ * @param {string} config.defaultValue - Initial theme value.
+ * @param {Function} config.onChange - Apply the selected value.
+ * @returns {Object} Selection and removal methods.
+ * @throws {Error} If the group configuration is invalid or in use.
+ */
+export function registerThemeGroup({ id, label, options, defaultValue, onChange })
+{
+    if (typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id) || ['site', 'panel'].includes(id) || _themeGroups.has(id))
+    {
+        throw new Error('Invalid or duplicate theme group identifier.');
+    }
+
+    if (typeof label !== 'string' || !label.trim() || typeof onChange !== 'function' || !Array.isArray(options) || !options.length)
+    {
+        throw new Error(`Invalid theme group configuration: ${id}`);
+    }
+
+    const values = new Set();
+
+    for (const option of options)
+    {
+        if (!option || typeof option.value !== 'string' || !option.value || typeof option.label !== 'string' || !option.label.trim() || values.has(option.value))
+        {
+            throw new Error(`Invalid theme option: ${id}`);
+        }
+
+        values.add(option.value);
+    }
+
+    if (!values.has(defaultValue))
+    {
+        throw new Error(`Invalid default theme: ${id}`);
+    }
+
+    const key = `theme:${id}`;
+    const saved = readTheme(key);
+
+    const group =
+    {
+        id,
+        label,
+        options: options.map(option => ({ ...option })),
+        value: values.has(saved) ? saved : defaultValue,
+
+        /**
+         * Apply and persist a registered theme value.
+         *
+         * @param {string} value - Selected value.
+         * @returns {boolean} Whether the selection was applied.
+         */
+        set(value)
+        {
+            if (_themeGroups.get(id) !== group || !values.has(value))
+            {
+                return false;
+            }
+
+            onChange(value);
+            group.value = value;
+
+            writeTheme(key, value);
+            EVENTS.emit('theme:groups');
+
+            return true;
+        }
+    };
+
+    onChange(group.value);
+    _themeGroups.set(id, group);
+    EVENTS.emit('theme:groups');
+
+    return {
+        set: value => group.set(value),
+
+        /**
+         * Remove the group without deleting saved preferences.
+         */
+        destroy()
+        {
+            if (_themeGroups.get(id) !== group) return;
+
+            _themeGroups.delete(id);
+            EVENTS.emit('theme:groups');
+        }
+    };
+}
+
 export class ThemeManager
 {
+    /**
+     * Resolve theme controls and initialize active themes.
+     */
     constructor()
     {
         this.body = document.body;
@@ -66,7 +169,7 @@ export class ThemeManager
 
     /**
      * Current site theme. No manager instance is required.
-     * 
+     *
      * @returns {'dark'|'light'}
      */
     static getCurrentSite()
@@ -76,7 +179,7 @@ export class ThemeManager
 
     /**
      * Current panel theme. No manager instance is required.
-     * 
+     *
      * @returns {'dark'|'light'}
      */
     static getCurrentPanel()
@@ -86,9 +189,7 @@ export class ThemeManager
     }
 
     /**
-     * Saved appearance.
-     * 
-     * @returns {void}
+     * Save the current built-in and registered themes.
      */
     static saveAppearance()
     {
@@ -98,12 +199,16 @@ export class ThemeManager
         {
             writeTheme('panelTheme', ThemeManager.getCurrentPanel());
         }
+
+        for (const group of _themeGroups.values())
+        {
+            writeTheme(`theme:${group.id}`, group.value);
+        }
     }
 
     /**
-     * Initial theme from the DOM. The inline script already applied the 
-     * correct site class, so this syncs localStorage and updates the widget UI. 
-     * Panel theme is restored from localStorage.
+     * Synchronize the site theme with the selector and restore the
+     * panel theme when appearance saving is enabled.
      */
     _init()
     {
@@ -115,7 +220,7 @@ export class ThemeManager
         this._applyPanelTheme(savedPanel);
     }
 
-    /** 
+    /**
      * Active site theme buttons.
      */
     _updateSiteUI(theme)
@@ -128,7 +233,7 @@ export class ThemeManager
         });
     }
 
-    /** 
+    /**
      * Site theme selection.
      */
     _applySiteTheme(theme)
@@ -139,7 +244,7 @@ export class ThemeManager
         this._updateSiteUI(theme);
     }
 
-    /** 
+    /**
      * Panel theme selection.
      */
     _applyPanelTheme(theme)
@@ -183,19 +288,19 @@ export class ThemeManager
 }
 
 /**
- * ThemeSelector creates the theme-switching widget and inserts it
- * into a configurable container. The dropdown auto-adapts its position:
- * vertical opens upward when space below is insufficient, horizontal
- * stays within the viewport.
+ * Theme selector with configurable mounting and viewport-aware
+ * dropdown positioning.
  */
 export class ThemeSelector
 {
     /**
+     * Configure and mount the theme selector.
+     *
      * @param {Object} [options]
-     * @param {string|HTMLElement} [options.target='header'] CSS selector 
-     *   or element to mount into.
-     * @param {'first'|'last'} [options.position='first'] Insert as first
-     *   or last child of the target.
+     * @param {string|HTMLElement} [options.target='header']
+     *   Mount selector or element.
+     * @param {'first'|'last'} [options.position='first']
+     *   Mount position within the target.
      */
     constructor({ target = 'header', position = 'first' } = {})
     {
@@ -204,13 +309,13 @@ export class ThemeSelector
         this.optionsPanel = null;
         this.manager = null;
         this._isOpen = false;
+        this._offThemeGroups = null;
 
         // Portal state. Populated while the dropdown is open.
         this._portalParent = null;
         this._portalNext = null;
 
-        // Restore timer handle. Set by _close(), cancelled by _open().
-        this._restoreTimer = null;
+        this._timers = new TimerScope();
 
         // Document-level listener references.
         this._onOutsideClick = null;
@@ -251,7 +356,7 @@ export class ThemeSelector
         this._init();
     }
 
-    /** 
+    /**
      * @returns {HTMLElement} Root widget element (#themeSelector).
      */
     get element()
@@ -259,8 +364,8 @@ export class ThemeSelector
         return this.container;
     }
 
-    /** 
-     * Theme selector markup. 
+    /**
+     * Theme selector markup.
      */
     _buildHTML(extraClass = '')
     {
@@ -270,8 +375,8 @@ export class ThemeSelector
                 <i aria-hidden="true">${ICON_PALETTE}</i>
                 <span class="theme-trigger-label">Theme</span>
             </button>
-            <div id="themeOptions" class="theme-options" role="listbox" aria-label="Theme options">
-                <div class="theme-group">
+            <div id="themeOptions" class="theme-options" role="listbox" aria-label="Theme options" aria-multiselectable="true">
+                <div class="theme-group" role="group" aria-label="Site">
                     <span class="theme-group-title">Site</span>
                     <button class="theme-option" data-theme="site-dark" role="option" aria-selected="true">
                         <i aria-hidden="true">${ICON_MOON}</i> Dark
@@ -280,7 +385,7 @@ export class ThemeSelector
                         <i aria-hidden="true">${ICON_SUN}</i> Light
                     </button>
                 </div>
-                <div class="theme-group">
+                <div class="theme-group" role="group" aria-label="Panel">
                     <span class="theme-group-title">Panel</span>
                     <button class="theme-option" data-theme="panel-dark" role="option" aria-selected="true">
                         <i aria-hidden="true">${ICON_MOON}</i> Dark
@@ -293,12 +398,90 @@ export class ThemeSelector
         </div>`;
     }
 
-    /** 
-     * Dropdown event listeners. 
+    /**
+     * Render registered groups and preserve keyboard focus.
+     */
+    _renderGroups()
+    {
+        const panel = this.optionsPanel;
+
+        if (!panel) return;
+
+        const focused = document.activeElement;
+        const focusedGroup = focused?.dataset.themeGroup;
+        const focusedValue = focused?.dataset.themeValue;
+        const restoreFocus = panel.contains(focused) && focusedGroup;
+        const scrollTop = panel.scrollTop;
+
+        panel.querySelectorAll('[data-theme-group-container]').forEach(group => group.remove());
+
+        for (const group of _themeGroups.values())
+        {
+            const container = document.createElement('div');
+            container.className = 'theme-group';
+            container.dataset.themeGroupContainer = group.id;
+            container.setAttribute('role', 'group');
+            container.setAttribute('aria-label', group.label);
+
+            const title = document.createElement('span');
+            title.className = 'theme-group-title';
+            title.textContent = group.label;
+
+            container.appendChild(title);
+
+            for (const option of group.options)
+            {
+                const selected = option.value === group.value;
+                const button = document.createElement('button');
+
+                button.type = 'button';
+                button.className = 'theme-option';
+                button.dataset.themeGroup = group.id;
+                button.dataset.themeValue = option.value;
+                button.setAttribute('role', 'option');
+                button.setAttribute('aria-selected', String(selected));
+                button.classList.toggle('selected', selected);
+
+                if (option.icon)
+                {
+                    const icon = document.createElement('i');
+                    icon.setAttribute('aria-hidden', 'true');
+
+                    renderIcon(icon, option.icon);
+
+                    button.appendChild(icon);
+                }
+
+                button.append(document.createTextNode(option.label));
+                container.appendChild(button);
+            }
+
+            panel.appendChild(container);
+        }
+
+        if (this._isOpen)
+        {
+            this._positionDropdown();
+            panel.scrollTop = scrollTop;
+
+            if (restoreFocus)
+            {
+                const next = Array.from(panel.querySelectorAll('[data-theme-group]')).find(button => button.dataset.themeGroup === focusedGroup && button.dataset.themeValue === focusedValue);
+
+                (next || panel.querySelector('.theme-option'))?.focus();
+            }
+        }
+    }
+
+    /**
+     * Dropdown event listeners.
      */
     _init()
     {
         if (!this.trigger || !this.optionsPanel) return;
+
+        this._offThemeGroups = EVENTS.on('theme:groups', () => this._renderGroups());
+        this._renderGroups();
 
         this.trigger.addEventListener('click', (e) =>
         {
@@ -309,17 +492,27 @@ export class ThemeSelector
         this.optionsPanel.addEventListener('click', (e) =>
         {
             const option = e.target.closest('.theme-option');
-            if (option)
+
+            if (!option) return;
+
+            if (option.dataset.themeGroup)
+            {
+                const group = _themeGroups.get(option.dataset.themeGroup);
+
+                group?.set(option.dataset.themeValue);
+            }
+            else if (option.dataset.theme)
             {
                 this.manager.handleSelection(option.dataset.theme);
-                this._close();
             }
+
+            this._close();
+            this.trigger.focus();
         });
 
-        /** 
-         * Click outside closes. Uses composedPath so the check works even though 
-         * .theme-options may be portaled to <body>. Stored as an instance property 
-         * so destroy() can remove it. 
+        /**
+         * Close on outside clicks, including when options are
+         * mounted outside the selector.
          */
         this._onOutsideClick = (e) =>
         {
@@ -330,8 +523,8 @@ export class ThemeSelector
         };
         document.addEventListener('click', this._onOutsideClick);
 
-        /** 
-         * Arrow navigation between options. Only fires when focus is inside the panel. 
+        /**
+         * Navigate options when focus is inside the dropdown.
          */
         this.optionsPanel.addEventListener('keydown', (e) =>
         {
@@ -353,10 +546,8 @@ export class ThemeSelector
             }
         });
 
-        /** 
-         * ESC. Document-level, bubble phase. Fires after ErrorDialog's 
-         * capture-phase handler, so an open error dialog always closes 
-         * first. Stored as an instance property so destroy() can remove it. 
+        /**
+         * Handle Escape after the error dialog's capture handler.
          */
         this._onEsc = (e) =>
         {
@@ -379,20 +570,15 @@ export class ThemeSelector
     }
 
     /**
-     * Open dropdown and portal placement. Reparents .theme-options to <body> with
-     * fixed positioning so it escapes the taskbar's stacking context
-     * and sits above all panels (z-index 5000).
+     * Mount the open dropdown in body to escape the selector's
+     * stacking context and position it within the viewport.
      */
     _open()
     {
         const panel = this.optionsPanel;
         if (!panel) return;
 
-        if (this._restoreTimer)
-        {
-            clearTimeout(this._restoreTimer);
-            this._restoreTimer = null;
-        }
+        this._timers.cancel('restore');
 
         if (panel.parentNode !== document.body)
         {
@@ -423,9 +609,7 @@ export class ThemeSelector
     }
 
     /**
-     * Closed dropdown and portal restoration. After the closing transition, restores
-     * .theme-options to its original DOM position inside the theme
-     * selector so the widget stays self-contained when idle.
+     * Restore the dropdown to the selector after closing.
      */
     _close()
     {
@@ -440,9 +624,8 @@ export class ThemeSelector
         if (this._portalParent)
         {
             const panelRef = panel;
-            this._restoreTimer = setTimeout(() =>
+            this._timers.timeout('restore', () =>
             {
-                this._restoreTimer = null;
                 const parent = this._portalParent;
                 const next = this._portalNext;
                 this._portalParent = null;
@@ -462,6 +645,7 @@ export class ThemeSelector
                     panelRef.style.display = '';
                     panelRef.style.visibility = '';
                     panelRef.style.opacity = '';
+                    panelRef.style.maxHeight = '';
 
                     void panelRef.offsetHeight;
                 }
@@ -476,6 +660,8 @@ export class ThemeSelector
     {
         const panel = this.optionsPanel;
         const trigger = this.trigger;
+        panel.style.maxHeight = '';
+
         const triggerRect = trigger.getBoundingClientRect();
         const panelWidth = panel.offsetWidth;
         const panelHeight = panel.offsetHeight;
@@ -510,19 +696,24 @@ export class ThemeSelector
         {
             left = vw - panelWidth;
         }
-        left = Math.max(8, Math.min(left, vw - panelWidth - 8));
+        left = clamp(left, 8, vw - panelWidth - 8);
 
         panel.style.left = left + 'px';
         panel.style.right = 'auto';
 
+        const availableHeight = vertical === 'down' ? spaceBelow : spaceAbove;
+
+        panel.style.maxHeight = `${Math.max(0, availableHeight - 16)}px`;
+
         if (vertical === 'down')
         {
-            panel.style.top = (triggerRect.bottom + 8) + 'px';
+            panel.style.top = `${triggerRect.bottom + 8}px`;
         }
         else
         {
-            panel.style.top = Math.max(8, triggerRect.top - panelHeight - 8) + 'px';
+            panel.style.top = `${Math.max(8, triggerRect.top - panel.offsetHeight - 8)}px`;
         }
+
         panel.style.bottom = 'auto';
     }
 
@@ -531,11 +722,10 @@ export class ThemeSelector
      */
     destroy()
     {
-        if (this._restoreTimer)
-        {
-            clearTimeout(this._restoreTimer);
-            this._restoreTimer = null;
-        }
+        this._offThemeGroups?.();
+        this._offThemeGroups = null;
+
+        this._timers.destroy();
         if (this.optionsPanel && this.optionsPanel.parentNode === document.body)
         {
             if (this._portalParent)

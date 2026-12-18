@@ -1,4 +1,5 @@
 # OPERATING SYSTEM FILES
+
 .DS_Store
 .DS_Store?
 ._*
@@ -9,6 +10,7 @@ ehthumbs.db
 desktop.ini
 
 # EDITORS AND IDES
+
 .vscode/
 .idea/
 .idea_modules/
@@ -22,6 +24,7 @@ desktop.ini
 *.code-workspace
 
 # LOG FILES
+
 *.log
 logs/
 npm-debug.log*
@@ -30,15 +33,32 @@ yarn-error.log*
 pnpm-debug.log*
 
 # ENVIRONMENT FILES
+
 .env
 .env.*
 !.env.example
 
 # NODE.JS DEPENDENCIES
+
 node_modules/
 .pnpm-store/
 
+# PYTHON ENVIRONMENTS
+
+.venv/
+venv/
+
+# PYTHON CACHE
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
 # BUILD OUTPUT AND CACHE
+
 dist/
 build/
 .cache/
@@ -50,18 +70,28 @@ build/
 .sass-cache/
 
 # COMPOSER DEPENDENCIES
+
 vendor/
 *.phar
 
 # LOCAL DEVELOPMENT FILES
+
 *.local
 *.tmp
 *.bak
 *.orig
 
 # TESTING AND COVERAGE
+
 coverage/
 test-results/
 playwright-report/
 cypress/videos/
 cypress/screenshots/
+.coverage
+.coverage.*
+htmlcov/
+
+# SHOWCASE FILES
+
+/output/

@@ -14,6 +14,9 @@
  */
 class Events
 {
+    /**
+     * Initialize an empty event listener registry.
+     */
     constructor()
     {
         this._listeners = new Map();
@@ -22,11 +25,11 @@ class Events
     /* PUBLIC API */
 
     /**
-     * Event subscription.
-     * 
+     * Subscribe a listener to an event.
+     *
      * @param {string} event - Event name.
-     * @param {Function} fn - Listener function called with the payload.
-     * @returns {Function} Unsubscribe function. Call it to remove the listener.
+     * @param {Function} fn - Listener receiving the payload.
+     * @returns {Function} Unsubscribe function.
      */
     on(event, fn)
     {
@@ -39,9 +42,9 @@ class Events
     }
 
     /**
-     * Listener removal. Safe to call if the event name or function is 
+     * Listener removal. Safe to call if the event name or function is
      * not registered - it is a no-op.
-     * 
+     *
      * @param {string} event - Event name.
      * @param {Function} fn - Listener function to remove.
      */
@@ -52,10 +55,10 @@ class Events
     }
 
     /**
-     * Synchronous event delivery. Listeners are invoked synchronously in 
-     * registration order. A listener that throws does not block the rest - 
-     * the error is logged and iteration continues.
-     * 
+     * Notify listeners synchronously in registration order.
+     *
+     * Listener exceptions are logged without stopping delivery.
+     *
      * @param {string} event - Event name.
      * @param {*} [payload] - Payload passed to each listener.
      */

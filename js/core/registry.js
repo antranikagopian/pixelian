@@ -21,7 +21,8 @@ const KNOWN_PRIMITIVES = new Set([
     'Api',
     'Sanitize',
     'Storage',
-    'SSEClient'
+    'SSEClient',
+    'TextRotator'
 ]);
 
 /* STATE */
@@ -34,14 +35,19 @@ const _registry =
         version: '',
         codeName: ''
     },
-    modules: {}
+    modules: Object.create(null)
 };
 
 /* HELPERS */
 
 /**
- * Supported version formats. Partial comparisons can accept unsupported versions.
- * Missing minor and patch components default to zero. 
+ * Parse a numeric version containing one to three components.
+ *
+ * Missing minor and patch components default to zero. Prerelease
+ * and build metadata are not supported.
+ *
+ * @param {string} value - Version string.
+ * @returns {number[]|null} Parsed components or null.
  */
 function parseVersion(value)
 {
@@ -98,7 +104,7 @@ export function versionSatisfies(actual, required)
 
 /**
  * Core version registration.
- * 
+ *
  * @param {string} version - Core version.
  * @param {string} codeName - Core code name.
  * @returns {void}
@@ -111,7 +117,7 @@ export function registerCore(version, codeName)
 
 /**
  * Module version and core requirement.
- * 
+ *
  * @param {string} name - Module name.
  * @param {string} version - Module version.
  * @param {string} [requiresCore] - Minimum core version.

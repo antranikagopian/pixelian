@@ -8,7 +8,7 @@
 
 /**
  * Masked email address.
- * 
+ *
  * @param {string} user - Email username.
  * @param {string} domain - Email domain.
  * @returns {string} Masked address, or empty string if incomplete.
@@ -35,11 +35,10 @@ export function encodeEmail(user, domain)
 }
 
 /**
- * Email payload decoding.
- * 
+ * Decode an email address from a Base64 payload.
+ *
  * @param {string} payload - Base64 payload.
- * @returns {{user: string, domain: string}|null} Decoded address, or null 
- *   if invalid or incomplete.
+ * @returns {{user: string, domain: string}|null} Decoded address.
  */
 export function decodeEmail(payload)
 {

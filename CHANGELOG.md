@@ -2,10 +2,67 @@
 
 All notable changes to Pixelian are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0).
+The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [3.1.0] - 2026-12-18
+
+### Added
+
+- Shared panel configuration resolution through `resolvePanelOptions()`, with optional site-wide `panelDefaults` and successive component overrides.
+- Configurable startup window focus through `startupWindow`, independent of module initialization order.
+- Configurable adaptive window height through `Panel.fitContentHeight()` and `Window.fitContentHeight()`, with viewport constraints, optional shrinking, and automatic refitting after restoration and unmaximization.
+- Panel insertion through `Panel.mount()` without attaching window behavior.
+- Reusable window titlebar actions through `Window.addTitlebarAction()`.
+- Secondary titlebar metadata through `Panel.setTitleMetadata()` and independent titlebar and taskbar label updates through `Panel.setTitle()`.
+- Shared origin-aware link targeting through `setLinkTarget()`, with automatic tab selection and external link protection.
+- Shared root-relative path construction through `buildPath()`.
+- Shared raster grids, pixel animations, and styles.
+- Shared project status definitions, date requirements, and link normalization.
+- Reusable compact action buttons with shared icon spacing, responsive dimensions, and accessible clipboard feedback.
+- Independent seeded random generators through `createSeededRandom()`.
+- Scoped timer and animation frame management through `TimerScope`, including named scheduling, replacement, cancellation, inspection, and lifecycle cleanup.
+- Independent item rotation through the registered `TextRotator` primitive, including sequential and shuffled ordering, manual navigation, direct item selection, playback control, temporary suspension, and lifecycle cleanup.
+- Shared tag normalization, rendering, and styling with a single hashtag prefix, comma-separated values, duplicate removal, and responsive wrapping.
+- Theme-aware `antranik`, `help`, `clock`, `crypto`, `solana`, `ethereum`, `play`, `pause`, `copy`, `check`, `list`, `server`, `monitor`, `gamepad`, `git-branch`, and `linux` icons in the shared icon library, including `sol` and `eth` aliases.
+- Automatic deployment detection with a transient update dialog, cancellable refresh countdown, and support for release-specific asset URLs.
+- Deployment status checks with mobile browser lifecycle handling, page restoration, visibility changes, focus recovery, and network reconnection.
+- Extensible theme groups with appearance persistence and dynamic theme selector controls.
+- Navigation error handling for HTTP `405`, `408`, and `414` responses.
+- Standalone domain forwarding page (`redirect.html`) with theme-aware styling, manual navigation, configurable automatic redirection with a cancellable countdown, automatic copyright year, Pixelian attribution, and JavaScript-disabled fallback.
+- Standalone HTTP error page template (`error.html`) for optional server-side deployment, with customizable error placeholders, theme-aware styling, homepage navigation, automatic copyright year, Pixelian attribution, and support for JavaScript-disabled browsers.
+- Centralized core build date through `CORE_BUILD_DATE` and the built-in `{pixelianBuildDate}` placeholder.
+- Shared scroll destination calculation for navigating within scrollable content without changing focus or scroll state.
+- Optional profile fragment routing example in `index.php`.
+
+### Changed
+
+- Open same-origin links in the current tab and external HTTP and HTTPS links in new tabs across shared actions, formatted content, and standalone pages.
+- Remove the taskbar container background and align scroll button dimensions and styling with existing taskbar controls.
+- Maximize windows across the available viewport on compact devices and allow restored windows to move and resize across the same area while respecting body padding and device safe areas.
+- Improve brand title and window titlebar readability across viewport sizes.
+- Style disabled titlebar controls and suppress their hover states.
+- Add homepage navigation, server-rendered copyright, and configurable attribution to the fallback error and JavaScript-disabled screens, with shared responsive layout and styling.
+- Extend `setup.sh` placeholder detection and HTML-safe substitution to include the optional standalone pages (`redirect.html` and `error.html`), while preserving error-specific placeholders for subsequent customization.
+- Update the guide and technical references to cover responsive layouts, panel configuration inheritance, window geometry, startup focus, shared APIs, deployment detection, registered theme groups, standalone pages, and available icons.
+- Expand Open Graph and Twitter Card metadata with site identification, locale, image accessibility, and large-image previews.
+
+### Fixed
+
+- Prevent blank startup screens by synchronizing loader dismissal with application readiness and providing recovery feedback for delayed initialization.
+- Display the fallback error interface when application initialization fails unexpectedly.
+- Ignore duplicate and reserved module registrations consistently during server and browser startup.
+- Prevent overlap between the header, main area, taskbar, and footer on compact viewports.
+- Correct responsive layout calculations for dynamic viewport dimensions, device safe areas, and mobile text scaling.
+- Correct window opening, centering, maximization, and restoration on compact viewports.
+- Toggle window maximization reliably with titlebar double-taps in both restored and maximized states.
+- Stabilize window geometry during viewport changes and browser zoom without overwriting saved layouts during automatic adjustments.
+- Apply configured minimum window dimensions consistently to responsive presentation, manual resizing, and saved geometry restoration.
+- Correct loader visibility detection and release synchronization listeners and safety timers after completion.
+- Fix an invalid panel text color declaration in error and maintenance screens.
+- Prevent keyboard and assistive technology interaction with content behind fallback error and JavaScript-disabled screens.
 
 ## [3.0.0] - 2026-12-12
 
@@ -218,7 +275,9 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Establish `@modified-by` attribution for changes to shipped files.
 - Define `Powered by Antranik.dev` and `Extends Antranik.dev` attribution rules.
 
-[Unreleased]: ../../compare/v3.0.0...HEAD
+[Unreleased]: ../../compare/v3.1.0...HEAD
+
+[3.1.0]: ../../compare/v3.0.0...v3.1.0
 
 [3.0.0]: ../../compare/v2.0.0...v3.0.0
 

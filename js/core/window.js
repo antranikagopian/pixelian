@@ -10,8 +10,10 @@
 /* IMPORTS */
 
 import { EVENTS } from './events.js';
-import { ICON_MINIMIZE, ICON_MAXIMIZE, ICON_RESTORE, ICON_CLOSE } from './icons.js';
-import { canSaveAppearance } from './storage.js';
+import { ICON_MINIMIZE, ICON_MAXIMIZE, ICON_RESTORE, ICON_CLOSE, renderIcon } from './icons.js';
+import { canSaveAppearance, siteStorageKey } from './storage.js';
+import { clamp } from './utils.js';
+import { TimerScope } from './timers.js';
 
 /* STATE */
 
@@ -24,17 +26,24 @@ const _zIndexCounters = new Map();
 const FALLBACK_WIDTH = 500;
 const FALLBACK_HEIGHT = 400;
 
-// Suspiciously small saved states below this threshold are ignored.
-const MIN_SAVED_DIMENSION = 100;
-
-// Global resize floors (overridable per-window via minWidth / minHeight).
+// Default minimum dimensions, overridable per window.
 const DEFAULT_MIN_WIDTH = 260;
 const DEFAULT_MIN_HEIGHT = 80;
+
+const COMPACT_VIEWPORT_QUERY =
+    '(max-width: 768px), (max-height: 450px), '
+    + '(hover: none) and (pointer: coarse)';
+
+const VIEWPORT_RESIZE_DELAY = 150;
+const HEADER_TAP_MAX_DURATION = 300;
+const HEADER_DOUBLE_TAP_DELAY = 350;
+const HEADER_TAP_MOVE_LIMIT = 10;
+const HEADER_DOUBLE_TAP_DISTANCE = 24;
 
 // Default tier for content panels.
 const DEFAULT_Z_INDEX_BASE = 2000;
 
-// Resize handle directions. 
+// Resize handle directions.
 // cx / cy describe the effect on the rect.
 const RESIZE_DIRECTIONS =
 [
@@ -90,7 +99,7 @@ export const WINDOW_REGISTRY =
     },
     /**
      * Frontmost visible window.
-     * 
+     *
      * @returns {Window|null}
      */
     getFrontmost()
@@ -175,9 +184,9 @@ export class Window
      * @param {boolean} [options.showInTaskbar=true] - Show a taskbar button.
      * @param {boolean} [options.showMinimize=true] - Add a minimize button.
      * @param {boolean} [options.showMaximize=true] - Add a maximize button.
-     * @param {boolean} [options.persistInTaskbar=false] - Keep the taskbar button visible 
+     * @param {boolean} [options.persistInTaskbar=false] - Keep the taskbar button visible
      *   after the window is closed.
-     * @param {boolean} [options.autoMaximizeMobile=false] - Auto-maximize on mobile (<=768px). 
+     * @param {boolean} [options.autoMaximizeMobile=false] - Auto-maximize on mobile (<=768px).
      *   Default false so detail panels peek; the primary-interface panels opt in.
      * @param {number} [options.zIndexBase=2000] - Z-index tier base.
      * @param {number} [options.minWidth=260] - Resize floor width.
@@ -233,8 +242,21 @@ export class Window
         this._preMaxRect = null;
         this._needsReset = false;
         this._btnMax = null;
+        this._timers = new TimerScope();
+        this._headerTouch = null;
+        this._lastHeaderTap = null;
 
         this.element.classList.add('core-panel-window');
+
+        this.element.style.setProperty(
+            '--panel-window-min-width',
+            `${this._minWidth}px`
+        );
+
+        this.element.style.setProperty(
+            '--panel-window-min-height',
+            `${this._minHeight}px`
+        );
 
         if (!this.element.hasAttribute('tabindex'))
         {
@@ -246,6 +268,7 @@ export class Window
         this._createResizeHandles();
 
         WINDOW_REGISTRY.set(id, this);
+        this._syncViewportLimits();
         this._loadState();
 
         this.focus();
@@ -258,13 +281,43 @@ export class Window
         this._onDocMove = this._onDocMove.bind(this);
         this._onDocUp = this._onDocUp.bind(this);
         this._onResizeViewport = this._onResizeViewport.bind(this);
+        this._queueViewportResize = this._queueViewportResize.bind(this);
 
         this.header.addEventListener('mousedown', this._onHeaderDown);
         this.header.addEventListener('touchstart', this._onHeaderDown, { passive: false });
         this.header.addEventListener('dblclick', this._onHeaderDblClick);
         this.element.addEventListener('mousedown', this._onElementMouseDown);
         this.element.addEventListener('focusin', this._onElementFocusIn);
-        window.addEventListener('resize', this._onResizeViewport);
+        window.addEventListener('resize', this._queueViewportResize);
+        window.addEventListener('scroll', this._queueViewportResize);
+
+        window.visualViewport?.addEventListener(
+            'resize',
+            this._queueViewportResize
+        );
+
+        window.visualViewport?.addEventListener(
+            'scroll',
+            this._queueViewportResize
+        );
+
+        this._viewportObserver = null;
+
+        if (typeof ResizeObserver !== 'undefined')
+        {
+            this._viewportObserver = new ResizeObserver(
+                this._queueViewportResize
+            );
+
+            const regions = document.querySelectorAll(
+                'body > header, body > main, body > footer'
+            );
+
+            for (const region of regions)
+            {
+                this._viewportObserver.observe(region);
+            }
+        }
 
         EVENTS.emit('window:opened', this._payload());
 
@@ -276,16 +329,16 @@ export class Window
 
     /* PROPERTIES */
 
-    /** 
-     * @returns {boolean} 
+    /**
+     * @returns {boolean}
      */
     get isMinimized()
     {
         return this._isMinimized;
     }
 
-    /** 
-     * @returns {boolean} 
+    /**
+     * @returns {boolean}
      */
     get isMaximized()
     {
@@ -301,16 +354,16 @@ export class Window
         return this.element.style.display !== 'none';
     }
 
-    /** 
-     * @returns {boolean} Reflects showMinimize option. 
+    /**
+     * @returns {boolean} Reflects showMinimize option.
      */
     get canMinimize()
     {
         return this._showMinimize;
     }
 
-    /** 
-     * @returns {boolean} Reflects showMaximize option. 
+    /**
+     * @returns {boolean} Reflects showMaximize option.
      */
     get canMaximize()
     {
@@ -321,7 +374,7 @@ export class Window
 
     /**
      * Window minimization and focus transfer. Emits window:minimized.
-     * 
+     *
      * @returns {void}
      */
     minimize()
@@ -330,6 +383,8 @@ export class Window
 
         const wasFrontmost = WINDOW_REGISTRY.getFrontmost() === this;
 
+        this._lastHeaderTap = null;
+        this._headerTouch = null;
         this._isMinimized = true;
         this.element.classList.add('is-minimized');
 
@@ -341,9 +396,9 @@ export class Window
         }
     }
 
-    /** 
-     * Window restoration and focus. Emits window:restored. 
-     * Resets to default layout when reopening from closed. 
+    /**
+     * Window restoration and focus. Emits window:restored.
+     * Resets to default layout when reopening from closed.
      */
     restore()
     {
@@ -351,6 +406,7 @@ export class Window
         {
             this._isMinimized = false;
             this.element.classList.remove('is-minimized');
+            this._onResizeViewport();
             this.focus();
             EVENTS.emit('window:restored', this._payload());
             return;
@@ -369,13 +425,14 @@ export class Window
             {
                 this.element.style.display = '';
             }
+            this._onResizeViewport();
             this.focus();
             EVENTS.emit('window:restored', this._payload());
         }
     }
 
-    /** 
-     * minimize() <-> restore(). No-op if showMinimize is false. 
+    /**
+     * minimize() <-> restore(). No-op if showMinimize is false.
      */
     toggleMinimize()
     {
@@ -385,15 +442,14 @@ export class Window
     }
 
     /**
-     * Maximized window bounds. fill the available space. 
-     * Desktop uses a 20px viewport inset (CSS fallback). 
-     * Mobile uses <main>'s bounds computed by _applyMaximizeBounds() 
-     * so the panel never overlaps the sticky header or the footer/taskbar.
+     * Fill the available viewport within the body padding on compact
+     * devices or the CSS insets on desktop.
      */
     maximize()
     {
         if (!this._showMaximize) return;
         if (this._isMaximized) return;
+        this._lastHeaderTap = null;
         this._preMaxRect = {
             x: this._pos.x,
             y: this._pos.y,
@@ -414,12 +470,13 @@ export class Window
         EVENTS.emit('window:maximized', this._payload());
     }
 
-    /** 
-     * Pre-maximize geometry. Emits window:unmaximized. 
+    /**
+     * Pre-maximize geometry. Emits window:unmaximized.
      */
     unmaximize()
     {
         if (!this._isMaximized) return;
+        this._lastHeaderTap = null;
         this._isMaximized = false;
         this.element.classList.remove('is-maximized');
 
@@ -427,6 +484,8 @@ export class Window
         this.element.style.removeProperty('--maximize-bottom');
         this.element.style.removeProperty('--maximize-left');
         this.element.style.removeProperty('--maximize-right');
+
+        this._syncViewportLimits();
 
         if (this._preMaxRect)
         {
@@ -441,8 +500,8 @@ export class Window
         EVENTS.emit('window:unmaximized', this._payload());
     }
 
-    /** 
-     * maximize() <-> unmaximize(). No-op if showMaximize is false. 
+    /**
+     * maximize() <-> unmaximize(). No-op if showMaximize is false.
      */
     toggleMaximize()
     {
@@ -454,9 +513,49 @@ export class Window
     /* LIFECYCLE */
 
     /**
+     * Fit the window height to its content and viewport bounds.
+     *
+     * @param {Object} [options] - Sizing options.
+     * @param {boolean} [options.growOnly=true] - Prevent shrinking.
+     */
+    fitContentHeight({ growOnly = true } = {})
+    {
+        if (!this.element.isConnected || !this.isVisible || this.isMaximized || this._isDragging || this._isResizing) return;
+
+        const element = this.element;
+        const width = element.offsetWidth;
+        const height = element.offsetHeight;
+        const previous = element.style.height;
+
+        let required;
+
+        try
+        {
+            element.style.height = 'auto';
+            required = element.offsetHeight;
+        }
+        finally
+        {
+            element.style.height = previous;
+        }
+
+        const next = growOnly ? Math.max(height, required) : required;
+
+        if (next === height) return;
+
+        this._applyRect(
+        {
+            x: this._pos.x,
+            y: this._pos.y,
+            width,
+            height: next
+        });
+    }
+
+    /**
      * Window centering in the visible main area.
      * Use viewport bounds when the main area is unavailable.
-     * 
+     *
      * @returns {void}
      */
     centerInMain()
@@ -497,12 +596,18 @@ export class Window
         const x = left + Math.max(0, (right - left - width) / 2);
         const y = top + Math.max(0, (bottom - top - height) / 2);
 
+        if (this._shouldAutoMaximizeOnMobile())
+        {
+            this._moveTo(Math.round(x), Math.round(y));
+            return;
+        }
+
         this._setPosition(Math.round(x), Math.round(y));
     }
 
     /**
      * Foreground window and keyboard focus.
-     * 
+     *
      * @returns {void}
      */
     focus()
@@ -527,13 +632,15 @@ export class Window
         EVENTS.emit('window:focused', this._payload());
     }
 
-    /** 
-     * Closed window state. Emits window:closed. 
+    /**
+     * Closed window state. Emits window:closed.
      */
     close()
     {
         const wasFrontmost = WINDOW_REGISTRY.getFrontmost() === this;
 
+        this._lastHeaderTap = null;
+        this._headerTouch = null;
         this.element.style.display = 'none';
         if (this._canSaveLayout())
         {
@@ -571,7 +678,23 @@ export class Window
     {
         const wasFrontmost = WINDOW_REGISTRY.getFrontmost() === this;
 
-        window.removeEventListener('resize', this._onResizeViewport);
+        window.removeEventListener('resize', this._queueViewportResize);
+        window.removeEventListener('scroll', this._queueViewportResize);
+
+        window.visualViewport?.removeEventListener(
+            'resize',
+            this._queueViewportResize
+        );
+
+        window.visualViewport?.removeEventListener(
+            'scroll',
+            this._queueViewportResize
+        );
+
+        this._viewportObserver?.disconnect();
+        this._viewportObserver = null;
+
+        this._timers.destroy();
         this.header.removeEventListener('mousedown', this._onHeaderDown);
 
         if (this._resizeHandles)
@@ -594,6 +717,9 @@ export class Window
         document.removeEventListener('touchmove', this._onDocMove);
         document.removeEventListener('mouseup', this._onDocUp);
         document.removeEventListener('touchend', this._onDocUp);
+        document.removeEventListener('touchcancel', this._onDocUp);
+        this._headerTouch = null;
+        this._lastHeaderTap = null;
         this._isDragging = false;
         this._isResizing = false;
 
@@ -608,7 +734,57 @@ export class Window
 
     /* CONTROLS */
 
-    /** 
+    /**
+     * Add a custom action before the standard window controls.
+     *
+     * @param {Object} options - Action configuration.
+     * @param {string} options.label - Accessible label and tooltip.
+     * @param {string} options.icon - Core icon name.
+     * @param {Function} options.onClick - Activation handler.
+     * @param {boolean} [options.disabled=false] - Initial state.
+     * @returns {HTMLButtonElement} Created action button.
+     */
+    addTitlebarAction({ label, icon, onClick, disabled = false })
+    {
+        if (typeof label !== 'string' || !label.trim())
+        {
+            throw new TypeError('Window: action label is required.');
+        }
+
+        if (typeof onClick !== 'function')
+        {
+            throw new TypeError('Window: action handler is required.');
+        }
+
+        const button = document.createElement('button');
+        button.className = 'core-panel-btn core-panel-btn-action';
+        button.type = 'button';
+        button.title = label;
+        button.disabled = disabled === true;
+        button.setAttribute('aria-label', label);
+
+        renderIcon(button, icon);
+
+        button.addEventListener('click', (e) =>
+        {
+            e.stopPropagation();
+
+            if (button.disabled || !this.isVisible) return;
+
+            this.focus();
+            onClick(e);
+        });
+
+        const firstControl = this._controls.querySelector(
+            '.core-panel-btn:not(.core-panel-btn-action)'
+        );
+
+        this._controls.insertBefore(button, firstControl);
+
+        return button;
+    }
+
+    /**
      * Window header controls.
      */
     _createControls()
@@ -661,8 +837,8 @@ export class Window
 
     /* RESIZE */
 
-    /** 
-     * Resize handles for all eight directions. 
+    /**
+     * Resize handles for all eight directions.
      */
     _createResizeHandles()
     {
@@ -682,9 +858,9 @@ export class Window
         }
     }
 
-    /** 
-     * Initial resize geometry and pointer position. 
-     * Captures start rect + pointer. 
+    /**
+     * Initial resize geometry and pointer position.
+     * Captures start rect + pointer.
      */
     _onResizeStart(e, dir)
     {
@@ -697,6 +873,8 @@ export class Window
         e.preventDefault();
         e.stopPropagation();
 
+        this._lastHeaderTap = null;
+        this._headerTouch = null;
         this._isResizing = true;
         this._resizeDir = dir;
 
@@ -717,10 +895,11 @@ export class Window
         document.addEventListener('touchmove', this._onDocMove, { passive: false });
         document.addEventListener('mouseup', this._onDocUp);
         document.addEventListener('touchend', this._onDocUp);
+        document.addEventListener('touchcancel', this._onDocUp);
     }
 
-    /** 
-     * Pointer-relative resize bounds. 
+    /**
+     * Pointer-relative resize bounds.
      */
     _resizeMove(clientX, clientY)
     {
@@ -769,61 +948,141 @@ export class Window
 
     /* DRAG */
 
-    /** 
-     * Window drag from the header.
+    /**
+     * Track titlebar taps and initiate dragging for restored windows.
+     *
+     * @param {MouseEvent|TouchEvent} e - Titlebar press.
      */
     _onHeaderDown(e)
     {
-        if (this._isMaximized) return;
-        if (e.target.closest('.core-panel-btn')) return;
-        if (e.target.closest('.core-panel-resize')) return;
-
         const isTouch = e.type === 'touchstart';
-        const point = isTouch ? e.touches[0] : e;
-        if (!point) return;
 
-        e.preventDefault();
+        if (e.target.closest('.core-panel-btn, .core-panel-resize'))
+        {
+            this._lastHeaderTap = null;
+            return;
+        }
 
-        const rect = this.element.getBoundingClientRect();
-        this._dragOffset = {
-            x: point.clientX - rect.left,
-            y: point.clientY - rect.top
-        };
-        this._isDragging = true;
-        this.element.classList.add('is-dragging');
+        if (isTouch)
+        {
+            e.preventDefault();
+
+            if (e.touches.length !== 1)
+            {
+                this._lastHeaderTap = null;
+                this._headerTouch = null;
+                this._onDocUp(e);
+                return;
+            }
+
+            const touch = e.touches[0];
+
+            this._headerTouch =
+            {
+                id: touch.identifier,
+                x: touch.clientX,
+                y: touch.clientY,
+                startedAt: performance.now(),
+                moved: false
+            };
+        }
+        else
+        {
+            this._lastHeaderTap = null;
+            if (this._isMaximized || e.button !== 0) return;
+            e.preventDefault();
+        }
+
+        if (!this._isMaximized)
+        {
+            const point = isTouch ? e.touches[0] : e;
+            const rect = this.element.getBoundingClientRect();
+
+            this._dragOffset =
+            {
+                x: point.clientX - rect.left,
+                y: point.clientY - rect.top
+            };
+            this._isDragging = true;
+            this.element.classList.add('is-dragging');
+        }
+
         this.focus();
 
         document.addEventListener('mousemove', this._onDocMove);
         document.addEventListener('touchmove', this._onDocMove, { passive: false });
         document.addEventListener('mouseup', this._onDocUp);
         document.addEventListener('touchend', this._onDocUp);
+        document.addEventListener('touchcancel', this._onDocUp);
     }
 
     /**
-     * Header double-click maximize toggle. Skipped when
-     * showMaximize is false and when the click lands on a control
-     * button.
-     * 
-     * @param {MouseEvent} e
+     * Toggle maximization on a titlebar double-click.
+     *
+     * Touch gestures are handled separately.
+     *
+     * @param {MouseEvent} e - Titlebar double-click.
      */
     _onHeaderDblClick(e)
     {
         if (!this._showMaximize) return;
-        if (e.target.closest('.core-panel-btn')) return;
+        if (e.target.closest('.core-panel-btn, .core-panel-resize')) return;
+        if (e.sourceCapabilities?.firesTouchEvents) return;
         e.preventDefault();
         this.toggleMaximize();
     }
 
     /**
-     * Foreground activation on pointer press. Buttons call stopPropagation 
-     * in their own handlers, so this fires only for non-button events.
+     * Check a completed touch for a second nearby titlebar tap.
+     *
+     * @param {TouchEvent} e - Completed touch event.
+     * @returns {boolean} Whether to toggle maximization.
+     */
+    _completeHeaderTap(e)
+    {
+        const gesture = this._headerTouch;
+        this._headerTouch = null;
+
+        if (!gesture) return false;
+
+        const touch = e.type === 'touchend'
+            ? Array.from(e.changedTouches).find(item => item.identifier === gesture.id)
+            : null;
+        const now = performance.now();
+
+        if (!this._showMaximize || !this.isVisible || !touch || e.touches.length !== 0 || gesture.moved || now - gesture.startedAt > HEADER_TAP_MAX_DURATION || Math.hypot(touch.clientX - gesture.x, touch.clientY - gesture.y) > HEADER_TAP_MOVE_LIMIT)
+        {
+            this._lastHeaderTap = null;
+            return false;
+        }
+
+        const previous = this._lastHeaderTap;
+
+        if (previous && now - previous.time <= HEADER_DOUBLE_TAP_DELAY && Math.hypot(touch.clientX - previous.x, touch.clientY - previous.y) <= HEADER_DOUBLE_TAP_DISTANCE)
+        {
+            this._lastHeaderTap = null;
+            return true;
+        }
+
+        this._lastHeaderTap =
+        {
+            x: touch.clientX,
+            y: touch.clientY,
+            time: now
+        };
+
+        return false;
+    }
+
+    /**
+     * Activate the window on pointer press outside its controls.
      */
     _onElementMouseDown()
     {
         this.focus();
     }
 
-    /** 
+    /**
      * Window activation on keyboard focus.
      */
     _onElementFocusIn()
@@ -834,14 +1093,35 @@ export class Window
         }
     }
 
-    /** 
-     * Active move or resize operation. 
+    /**
+     * Active move or resize operation.
      */
     _onDocMove(e)
     {
         const isTouch = e.type === 'touchmove';
         const point = isTouch ? e.touches[0] : e;
         if (!point) return;
+
+        if (this._headerTouch)
+        {
+            if (!isTouch) return;
+
+            const gesture = this._headerTouch;
+
+            if (e.touches.length !== 1 || point.identifier !== gesture.id)
+            {
+                this._onDocUp(e);
+                return;
+            }
+
+            if (!gesture.moved)
+            {
+                if (Math.hypot(point.clientX - gesture.x, point.clientY - gesture.y) <= HEADER_TAP_MOVE_LIMIT) return;
+
+                gesture.moved = true;
+                this._lastHeaderTap = null;
+            }
+        }
 
         if (this._isDragging)
         {
@@ -855,11 +1135,15 @@ export class Window
         }
     }
 
-    /** 
-     * Drag and resize completion
+    /**
+     * Finish pointer operations before applying a completed double-tap.
+     *
+     * @param {MouseEvent|TouchEvent} e - Pointer completion or cancellation.
      */
-    _onDocUp()
+    _onDocUp(e)
     {
+        const toggle = this._completeHeaderTap(e);
+
         if (this._isDragging)
         {
             this._isDragging = false;
@@ -876,11 +1160,14 @@ export class Window
         document.removeEventListener('touchmove', this._onDocMove);
         document.removeEventListener('mouseup', this._onDocUp);
         document.removeEventListener('touchend', this._onDocUp);
+        document.removeEventListener('touchcancel', this._onDocUp);
         this._saveState();
+
+        if (toggle) this.toggleMaximize();
     }
 
-    /** 
-     * Bounded window position 
+    /**
+     * Bounded window position
      */
     _moveTo(x, y)
     {
@@ -895,74 +1182,106 @@ export class Window
 
     /* VIEWPORT */
 
-    /** 
-     * Desktop and mobile window bounds. viewport on desktop, <main> rect on mobile <=768px. 
+    /**
+     * Desktop viewport or padded visible viewport on compact devices.
+     *
+     * @returns {{x: number, y: number, width: number, height: number}}
      */
     _getBounds()
     {
-        if (window.matchMedia('(max-width: 768px)').matches)
+        if (!this._shouldAutoMaximizeOnMobile())
         {
-            const main = document.querySelector('main');
-            if (main)
-            {
-                const rect = main.getBoundingClientRect();
-                if (rect.width > 100 && rect.height > 100)
-                {
-                    return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
-                }
-            }
+            return {
+                x: 0,
+                y: 0,
+                width: window.innerWidth,
+                height: window.innerHeight
+            };
         }
-        return { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+
+        const visualViewport = window.visualViewport;
+        const viewport = Math.abs((visualViewport?.scale ?? 1) - 1) < 0.01
+            ? visualViewport
+            : null;
+        const style = getComputedStyle(document.body);
+        const top = parseFloat(style.paddingTop) || 0;
+        const right = parseFloat(style.paddingRight) || 0;
+        const bottom = parseFloat(style.paddingBottom) || 0;
+        const left = parseFloat(style.paddingLeft) || 0;
+
+        return {
+            x: (viewport?.offsetLeft ?? 0) + left,
+            y: (viewport?.offsetTop ?? 0) + top,
+            width: Math.max(1, (viewport?.width ?? window.innerWidth) - left - right),
+            height: Math.max(1, (viewport?.height ?? window.innerHeight) - top - bottom)
+        };
     }
 
     /**
-     * @returns {boolean} True when the viewport matches the mobile breakpoint.
+     * Whether the viewport requires compact window bounds.
+     *
+     * @returns {boolean}
      */
     _shouldAutoMaximizeOnMobile()
     {
-        return window.matchMedia('(max-width: 768px)').matches;
+        return window.matchMedia(COMPACT_VIEWPORT_QUERY).matches;
     }
 
     /**
-     * Platform-specific maximized bounds.
-     * Mobile insets exclude the header and footer.
-     * Desktop uses the CSS fallback.
+     * Synchronize CSS size limits with the available window bounds.
+     *
+     * @returns {{x: number, y: number, width: number, height: number}}
+     */
+    _syncViewportLimits()
+    {
+        const bounds = this._getBounds();
+        const style = this.element.style;
+
+        if (this._shouldAutoMaximizeOnMobile())
+        {
+            style.setProperty(
+                '--panel-window-bound-width',
+                `${bounds.width}px`
+            );
+            style.setProperty(
+                '--panel-window-bound-height',
+                `${bounds.height}px`
+            );
+        }
+        else
+        {
+            style.removeProperty('--panel-window-bound-width');
+            style.removeProperty('--panel-window-bound-height');
+        }
+
+        return bounds;
+    }
+
+    /**
+     * Apply maximized viewport bounds with safe-area spacing.
+     * Desktop windows retain the default CSS insets.
      */
     _applyMaximizeBounds()
     {
-        if (!window.matchMedia('(max-width: 768px)').matches)
+        const bounds = this._syncViewportLimits();
+        const style = this.element.style;
+
+        if (!this._shouldAutoMaximizeOnMobile())
         {
-            this.element.style.removeProperty('--maximize-top');
-            this.element.style.removeProperty('--maximize-bottom');
-            this.element.style.removeProperty('--maximize-left');
-            this.element.style.removeProperty('--maximize-right');
+            style.removeProperty('--maximize-top');
+            style.removeProperty('--maximize-right');
+            style.removeProperty('--maximize-bottom');
+            style.removeProperty('--maximize-left');
             return;
         }
 
-        const inset = 10;
-        const main = document.querySelector('main');
-
-        let topGap = inset;
-        let bottomGap = inset;
-
-        if (main)
-        {
-            const rect = main.getBoundingClientRect();
-            topGap = Math.max(inset, rect.top + inset);
-            bottomGap = Math.max(
-                inset,
-                window.innerHeight - (rect.top + rect.height) + inset
-            );
-        }
-
-        // Horizontal: equal from viewport edges.
-        this.element.style.setProperty('--maximize-left', inset + 'px');
-        this.element.style.setProperty('--maximize-right', inset + 'px');
-        this.element.style.setProperty('--maximize-top', topGap + 'px');
-        this.element.style.setProperty('--maximize-bottom', bottomGap + 'px');
+        style.setProperty('--maximize-top', `${bounds.y}px`);
+        style.setProperty('--maximize-right', `${Math.max(0, window.innerWidth - bounds.x - bounds.width)}px`);
+        style.setProperty('--maximize-bottom', `${Math.max(0, window.innerHeight - bounds.y - bounds.height)}px`);
+        style.setProperty('--maximize-left', `${bounds.x}px`);
     }
 
-    /** 
+    /**
      * Window rectangle within active bounds
      */
     _clampRectToBounds({ x, y, width, height })
@@ -975,7 +1294,7 @@ export class Window
         if (typeof x === 'number')
         {
             const maxX = b.x + b.width - (width ?? 0);
-            x = Math.max(b.x, Math.min(x, maxX));
+            x = clamp(x, b.x, maxX);
         }
         else
         {
@@ -984,7 +1303,7 @@ export class Window
         if (typeof y === 'number')
         {
             const maxY = b.y + b.height - (height ?? 0);
-            y = Math.max(b.y, Math.min(y, maxY));
+            y = clamp(y, b.y, maxY);
         }
         else
         {
@@ -994,39 +1313,59 @@ export class Window
         return { x, y, width, height };
     }
 
-    /** 
-     * Geometry on viewport resize. re-clamp, or recompute mobile maximize bounds.
+    /**
+     * Defer compact window adjustments until viewport changes settle.
+     */
+    _queueViewportResize()
+    {
+        if (!this._shouldAutoMaximizeOnMobile())
+        {
+            this._timers.cancel('viewportResize');
+            this._onResizeViewport();
+            return;
+        }
+
+        this._timers.timeout('viewportResize', () =>
+        {
+            this._onResizeViewport();
+        }, VIEWPORT_RESIZE_DELAY);
+    }
+
+    /**
+     * Revalidate window geometry when available space changes.
      */
     _onResizeViewport()
     {
-        // Hidden windows during viewport resize.
         if (!this.isVisible) return;
+
+        if (this._shouldAutoMaximizeOnMobile())
+        {
+            const scale = window.visualViewport?.scale ?? 1;
+
+            if (Math.abs(scale - 1) >= 0.01) return;
+        }
 
         if (this._isMaximized)
         {
             this._applyMaximizeBounds();
             return;
         }
-        const w = this.element.offsetWidth;
-        const h = this.element.offsetHeight;
-        const clamped = this._clampRectToBounds({
+
+        this._syncViewportLimits();
+
+        this._applyRect({
             x: this._pos.x,
             y: this._pos.y,
-            width: w,
-            height: h
+            width: this.element.offsetWidth,
+            height: this.element.offsetHeight
         });
-        if (clamped.x !== this._pos.x || clamped.y !== this._pos.y)
-        {
-            this._setPosition(clamped.x, clamped.y);
-            this._saveState();
-        }
     }
 
     /* PERSISTENCE */
 
     /**
      * Layout persistence eligibility.
-     * 
+     *
      * @returns {void}
      */
     saveLayout()
@@ -1034,7 +1373,7 @@ export class Window
         this._saveState();
     }
 
-    /** 
+    /**
      * Temporary window persistence.
      */
     _canSaveLayout()
@@ -1043,8 +1382,8 @@ export class Window
             && canSaveAppearance();
     }
 
-    /** 
-     * Installation-scoped geometry 
+    /**
+     * Installation-scoped geometry
      */
     _storageKey()
     {
@@ -1075,10 +1414,9 @@ export class Window
     }
 
     /**
-     * Saved geometry or centered fallback. Missing or invalid saved geometry falls back to centering.
-     * A saved state with width or height below MIN_SAVED_DIMENSION is
-     * treated as corrupted (typically from an old save bug) and
-     * ignored.
+     * Restore valid saved geometry or center the window.
+     *
+     * Saved dimensions must be finite and positive.
      */
     _loadState()
     {
@@ -1100,12 +1438,12 @@ export class Window
         }
 
         const validSaved = saved
-            && typeof saved.x === 'number'
-            && typeof saved.y === 'number'
-            && typeof saved.width === 'number'
-            && saved.width >= MIN_SAVED_DIMENSION
-            && typeof saved.height === 'number'
-            && saved.height >= MIN_SAVED_DIMENSION;
+            && Number.isFinite(saved.x)
+            && Number.isFinite(saved.y)
+            && Number.isFinite(saved.width)
+            && saved.width > 0
+            && Number.isFinite(saved.height)
+            && saved.height > 0;
 
         if (validSaved)
         {
@@ -1126,13 +1464,37 @@ export class Window
     /* LAYOUT */
 
     /**
-     * Centering within the visible main area.
-     * Use viewport bounds when the main area cannot be measured.
-     * 
+     * Center within the padded viewport on compact devices or the
+     * visible main area on desktop.
+     *
      * @returns {void}
      */
     _applyCenter()
     {
+        if (this._shouldAutoMaximizeOnMobile())
+        {
+            const bounds = this._syncViewportLimits();
+
+            const width = Math.min(
+                this.element.offsetWidth || FALLBACK_WIDTH,
+                bounds.width
+            );
+
+            const height = Math.min(
+                this.element.offsetHeight || FALLBACK_HEIGHT,
+                bounds.height
+            );
+
+            this._applyRect({
+                x: bounds.x + (bounds.width - width) / 2,
+                y: bounds.y + (bounds.height - height) / 2,
+                width,
+                height
+            });
+
+            return;
+        }
+
         const root = document.documentElement;
         const main = document.querySelector('main');
         const bounds = main?.getBoundingClientRect();
@@ -1190,6 +1552,7 @@ export class Window
         this.element.style.height = '';
         this.element.style.left = '';
         this.element.style.top = '';
+        this._syncViewportLimits();
         this._applyCenter();
 
         if (this._shouldAutoMaximizeOnMobile() && this._autoMaximizeMobile)
@@ -1198,8 +1561,8 @@ export class Window
         }
     }
 
-    /** 
-     * Bounded window rectangle 
+    /**
+     * Bounded window rectangle
      */
     _applyRect({ x, y, width, height })
     {
@@ -1213,9 +1576,9 @@ export class Window
         this.element.style.top = clamped.y + 'px';
     }
 
-    /** 
-     * Unclamped position requires valid coordinates. 
-     * Caller must ensure x/y are valid. 
+    /**
+     * Unclamped position requires valid coordinates.
+     * Caller must ensure x/y are valid.
      */
     _setPosition(x, y)
     {
@@ -1226,8 +1589,8 @@ export class Window
 
     /* PAYLOAD */
 
-    /** 
-     * Window lifecycle event payload 
+    /**
+     * Window lifecycle event payload
      */
     _payload()
     {

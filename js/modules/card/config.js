@@ -6,8 +6,8 @@
  * @author Antranik Agopian <hello@antranik.dev>
  */
 
-export const VERSION = '3.0.0';
-export const REQUIRES_CORE = '3.0.0';
+export const VERSION = '3.1.0';
+export const REQUIRES_CORE = '3.1.0';
 export const REQUIRES_PRIMITIVES = ['Panel'];
 export const REQUIRES_DATA = ['/data/card.json'];
 export const DEPENDENCIES = {};

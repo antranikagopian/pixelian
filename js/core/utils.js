@@ -13,33 +13,64 @@
 let _seed = 42;
 
 /**
+ * Advance a linear congruential random seed.
+ *
+ * @param {number} seed - Current seed.
+ * @returns {number} Next seed.
+ */
+function _nextSeed(seed)
+{
+    return (seed * 9301 + 49297) % 233280;
+}
+
+/**
  * Seeded pseudo-random value.
- * 
+ *
  * @returns {number} Value in the range [0, 1).
  */
 export function seededRandom()
 {
-    _seed = (_seed * 9301 + 49297) % 233280;
+    _seed = _nextSeed(_seed);
 
     return _seed / 233280;
 }
 
 /**
  * Internal random seed reset.
- * 
+ *
  * @param {number} [newSeed=42] - New seed value.
- * @returns {void}
  */
 export function resetSeed(newSeed = 42)
 {
     _seed = newSeed;
 }
 
+/**
+ * Independent seeded pseudo-random generator.
+ * Does not read or modify the shared random seed.
+ *
+ * @param {number} [seed=42] - Initial integer seed.
+ * @returns {Function} Generator returning values in [0, 1).
+ */
+export function createSeededRandom(seed = 42)
+{
+    let state = Number.isSafeInteger(seed)
+        ? ((seed % 233280) + 233280) % 233280
+        : 42;
+
+    return () =>
+    {
+        state = _nextSeed(state);
+
+        return state / 233280;
+    };
+}
+
 /* ASYNC */
 
 /**
  * Timed delay.
- * 
+ *
  * @param {number} ms - Delay in milliseconds.
  * @returns {Promise<void>}
  */
@@ -122,7 +153,7 @@ export function throttle(fn, ms)
 
 /**
  * Inclusive numeric bounds.
- * 
+ *
  * @param {number} value - Value to restrict.
  * @param {number} min - Minimum value.
  * @param {number} max - Maximum value.
@@ -162,7 +193,7 @@ export function shuffle(arr)
 
 /**
  * Reduced-motion preference.
- * 
+ *
  * @returns {boolean} True when reduced motion is preferred.
  */
 export function prefersReducedMotion()
@@ -176,7 +207,7 @@ export function prefersReducedMotion()
 
 /**
  * Bottom-edge proximity.
- * 
+ *
  * @param {HTMLElement} el - Scrollable element.
  * @param {number} [threshold=20] - Distance in pixels.
  * @returns {boolean} True when within the specified threshold.
@@ -189,11 +220,45 @@ export function isAtBottom(el, threshold = 20)
         < threshold;
 }
 
+/**
+ * Resolve a vertical scroll destination for a descendant.
+ * A fully visible target needs no movement. For a target taller
+ * than the viewport, its leading edge determines visibility.
+ *
+ * @param {HTMLElement} container - Vertical scroll container.
+ * @param {HTMLElement|null} target - Target in its scroll flow.
+ * @returns {number|null} Scroll position or null if unavailable.
+ */
+export function getScrollTargetPosition(container, target)
+{
+    if (!container?.isConnected || !container.clientHeight) return null;
+    if (!target?.isConnected || !container.contains(target)) return null;
+    if (!target.getClientRects().length) return null;
+
+    const maximum = Math.max(0, container.scrollHeight - container.clientHeight);
+    const current = clamp(container.scrollTop, 0, maximum);
+    const viewportTop = container.getBoundingClientRect().top + container.clientTop;
+    const viewportBottom = viewportTop + container.clientHeight;
+    const rect = target.getBoundingClientRect();
+
+    if (rect.height <= 0) return null;
+
+    const leadingVisible = rect.top >= viewportTop - 1 && rect.top < viewportBottom;
+    const trailingVisible = rect.bottom <= viewportBottom + 1;
+
+    if (leadingVisible && (trailingVisible || rect.height > container.clientHeight))
+    {
+        return current;
+    }
+
+    return clamp(current + rect.top - viewportTop, 0, maximum);
+}
+
 /* CLIPBOARD */
 
 /**
  * Clipboard copy and legacy fallback.
- * 
+ *
  * @param {string} text - Text to copy.
  * @returns {Promise<boolean>} True when copying succeeds.
  */

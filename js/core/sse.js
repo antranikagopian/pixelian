@@ -19,14 +19,19 @@ export const SSE_CLOSED = 2;
 export class SSEClient
 {
     /**
+     * Configure an SSE connection and its event callbacks.
+     *
      * @param {Object} options
      * @param {string} options.url - SSE endpoint URL.
-     * @param {string|string[]} [options.events=['message']] Event names. Each distinct 
-     *   name is subscribed once.
-     * @param {boolean} [options.withCredentials=true] - Send cookies (same-origin auth).
-     * @param {Function} [options.onEvent] - (name, data, rawEvent) => void
-     * @param {Function} [options.onOpen] - () => void
-     * @param {Function} [options.onError] - (err, readyState) => void
+     * @param {string|string[]} [options.events=['message']]
+     *   Subscribe once to each distinct event name.
+     * @param {boolean} [options.withCredentials=true]
+     *   Include credentials in cross-origin requests.
+     * @param {Function} [options.onEvent]
+     *   Callback receiving name, data, and rawEvent.
+     * @param {Function} [options.onOpen] - Connection callback.
+     * @param {Function} [options.onError]
+     *   Callback receiving err and readyState.
      * @throws {Error} When the connection URL is missing.
      */
     constructor({ url, events = ['message'], withCredentials = true, onEvent, onOpen, onError } = {})
@@ -48,7 +53,7 @@ export class SSEClient
 
     /* PROPERTIES */
 
-    /** 
+    /**
      * @returns {string} Connection URL.
      */
     get url()
@@ -150,7 +155,7 @@ export class SSEClient
     }
 
     /**
-     * Connection and listener cleanup. Idempotent: safe to call twice 
+     * Connection and listener cleanup. Idempotent: safe to call twice
      * or when not connected.
      */
     disconnect()

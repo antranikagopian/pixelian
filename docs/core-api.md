@@ -25,6 +25,8 @@ Pixelian's shared browser components and services are in `js/core/`. Import publ
 | [Status polling](#status-polling)                                   | Request intervals, validation, concurrency, and cached fallback.                |
 | [Server-Sent Events](#server-sent-events)                           | Subscriptions, event IDs, connection states, and teardown.                      |
 | [Redirection](#redirection)                                         | Delayed navigation, cancellation, and refresh protection.                       |
+| [Timers](#timers)                                                   | Named timers, animation frames, inspection, and lifecycle cleanup.              |
+| [Item rotation](#item-rotation)                                     | Independent item rotation and playback control.                                 |
 | [Utilities](#utilities)                                             | Dates, countdowns, strings, validation, and general helpers.                    |
 | [Version registry](#version-registry)                               | Registration, requirements, and version inspection.                             |
 
@@ -35,6 +37,7 @@ Other references: [Configuration](configuration.md) - [Modules](modules.md) - [S
 | File in `js/core/` | Responsibility                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------- |
 | `api.js`           | Same-origin API requests, external JSON fetching, CSRF handling, and `ApiError`.                        |
+| `buttons.js`       | Shared action buttons, navigation links, icons, and clipboard feedback.                                 |
 | `config.js`        | Core version, name, and site data schema.                                                               |
 | `data.js`          | Embedded JSON, cached loading, site data, module data, and placeholder replacement.                     |
 | `dates.js`         | Date parsing, validation, formatting, countdowns, and relative time.                                    |
@@ -44,31 +47,47 @@ Other references: [Configuration](configuration.md) - [Modules](modules.md) - [S
 | `icons.js`         | Named SVG icons and `renderIcon()`.                                                                     |
 | `loader.js`        | Site loader synchronization and stylesheet loading.                                                     |
 | `maintenance.js`   | Maintenance status, deadlines, availability checks, and refresh controls.                               |
-| `panel.js`         | `Panel` construction, content, headers, icons, and window mounting.                                     |
-| `pixels.js`        | Site pattern resolution, grid dimensions, and decorative canvases.                                      |
+| `panel.js`         | Panel construction, content, mounting, headers, icons, and window attachment.                           |
+| `pixels.js`        | Site patterns, grid dimensions, decorative canvases, and raster animations.                             |
 | `poller.js`        | Validated status polling through `createStatusPoller()`.                                                |
 | `privacy.js`       | Footer indicator and privacy dialog, appearance choices, and dialog lifecycle.                          |
+| `projects.js`      | Shared project status definitions, date requirements, and link normalization.                           |
 | `redirection.js`   | Delayed redirects and refreshes through `scheduleRedirect()`.                                           |
 | `registry.js`      | Version registration, requirement checks, and module inspection.                                        |
+| `rotator.js`       | Independent item rotation, navigation, playback, and lifecycle management.                              |
 | `sanitizer.js`     | HTML filtering and escaping for text and attributes.                                                    |
 | `security.js`      | URL protocol validation.                                                                                |
 | `sse.js`           | `SSEClient` and connection state constants.                                                             |
 | `storage.js`       | Installation storage keys, appearance choices, JSON and number storage, key removal, and rate limiting. |
 | `strings.js`       | Text formatting, truncation, paragraph splitting, and prefix detection.                                 |
+| `tags.js`          | Shared tag presentation.                                                                                |
 | `taskbar.js`       | `TaskbarManager`, window actions, scrolling, and widget placement.                                      |
-| `theme.js`         | `ThemeManager` and `ThemeSelector`.                                                                     |
+| `theme.js`         | `ThemeManager`, `ThemeSelector`, and `registerThemeGroup()`.                                            |
+| `timers.js`        | Named timers, animation frames, inspection, and lifecycle cleanup through `TimerScope`.                 |
+| `updates.js`       | Deployment detection, update dialog, and refresh scheduling.                                            |
 | `utils.js`         | Timing, seeded randomness, math, DOM, motion, and clipboard helpers.                                    |
 | `validation.js`    | Enum normalization and status payload validation.                                                       |
 | `window.js`        | `Window`, geometry persistence, and `WINDOW_REGISTRY`.                                                  |
 
+`initUpdates(options)` starts deployment detection after successful application startup and a bounded loader wait. It compares `data-deployment-fingerprint` with the uncached `versionStatus=1` response and uses `scheduleRedirect()` for automatic refresh.
+
+Polling suspends while the page is hidden and resumes when the page becomes visible or is restored. Returning focus to the page or restoring network connectivity triggers an immediate status check.
+
+See [Updates](configuration.md#updates) for configuration and dismissal behavior.
+
 ## Core configuration
 
-| Identifier              | Value or source  | Purpose                                                  |
-| ----------------------- | ---------------- | -------------------------------------------------------- |
-| `CORE_VERSION`          | `3.0.0`          | Core version declared by this development version.       |
-| `CORE_CODE_NAME`        | `Pixelian`       | Core name used by the registry.                          |
-| `CORE_SITE_DATA_SCHEMA` | `3`              | Required integer `schemaVersion` in `data/site.json`.    |
-| `storageId`             | `data/site.json` | Optional stable installation ID generated by `setup.sh`. |
+| Identifier              | Value or source   | Purpose                                                  |
+| ----------------------- | ----------------- | -------------------------------------------------------- |
+| `CORE_VERSION`          | Release-dependent | Current Pixelian core version.                           |
+| `CORE_BUILD_DATE`       | Build-dependent   | Core build date in `YYYYMMDD` format.                    |
+| `CORE_CODE_NAME`        | `Pixelian`        | Core name used by the registry.                          |
+| `CORE_SITE_DATA_SCHEMA` | Schema-dependent  | Required integer `schemaVersion` in `data/site.json`.    |
+| `storageId`             | `data/site.json`  | Optional stable installation ID generated by `setup.sh`. |
+
+Maintain `CORE_VERSION` and `CORE_BUILD_DATE` in `js/core/config.js` when preparing a release.
+
+`index.php` extracts both values and exposes them through the built-in `{pixelianVersion}` and `{pixelianBuildDate}` placeholders.
 
 `setup.sh` derives `storageId` from the project name and a random suffix. It preserves an existing valid ID when setup runs again. `index.php` exposes the resulting prefix through `data-storage-prefix` on `<html>`.
 
@@ -95,7 +114,7 @@ const description = document.createElement('p');
 description.textContent = 'Settings for this page.';
 panel.appendContent(description);
 
-document.querySelector('#module').append(panel.element);
+panel.mount(document.querySelector('#module'), 'last');
 panel.mountWindow();
 ```
 
@@ -109,30 +128,44 @@ panel.mountWindow();
 | `showInTaskbar`                | Value of `showMinimize` | Include the window in the taskbar.                                                              |
 | `persistInTaskbar`             | `false`                 | Retain the taskbar entry after closing.                                                         |
 | `taskbarGroup`                 | `null`                  | Optional group descriptor with `id`, `label`, and `icon`.                                       |
-| `autoMaximizeMobile`           | `false`                 | Maximize automatically on a supported mobile viewport.                                          |
+| `autoExpand`                   | `false`                 | Enable adaptive window height through `fitContentHeight()`.                                     |
+| `autoMaximizeMobile`           | `false`                 | Maximize automatically on compact viewports.                                                    |
 | `label`                        | Panel title             | Taskbar label.                                                                                  |
 | `zIndexBase`                   | `2000`                  | Base stacking tier.                                                                             |
-| `minWidth`, `minHeight`        | `260`, `80`             | Minimum resize dimensions in pixels.                                                            |
+| `minWidth`, `minHeight`        | `260`, `80`             | Minimum resize dimensions in pixels, constrained by the available window area.                  |
 | `className`                    | `""`                    | Additional panel classes.                                                                       |
 
-| Property or method                          | Behavior                                                                                         |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `element`, `content`                        | Return the panel root and content container.                                                     |
-| `hasHeader`, `hasWindow`                    | Report whether the header exists and window behavior is mounted.                                 |
-| `window`                                    | Associated `Window` instance or `null`.                                                          |
-| `setTitle(text)`                            | Update the header title and mounted window label.                                                |
-| `setIcon(icon)`                             | Update the header and pending or mounted window icon. The taskbar reflects mounted icon changes. |
-| `appendContent(...nodes)`, `clearContent()` | Append DOM nodes or clear the content container.                                                 |
-| `mountWindow()`                             | Attach pending window behavior. Repeated calls preserve the mounted instance.                    |
-| `destroy()`                                 | Destroy the associated window and remove the panel.                                              |
+| Property or method                          | Behavior                                                                                                                                                         |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `element`, `content`                        | Return the panel root and content container.                                                                                                                     |
+| `hasHeader`, `hasWindow`                    | Report whether the header exists and window behavior is mounted.                                                                                                 |
+| `window`                                    | Associated `Window` instance or `null`.                                                                                                                          |
+| `setTitle(text, options)`                   | Update the header title. Set `options.updateLabel` to `false` to preserve the window label.                                                                      |
+| `fitContentHeight(options)`                 | Fit the associated window to its content when adaptive height is enabled.                                                                                        |
+| `setTitleMetadata(text)`                    | Display secondary text beside the header title without changing the window label. An empty string hides the metadata. Has no effect when the header is disabled. |
+| `setIcon(icon)`                             | Update the header and pending or mounted window icon. The taskbar reflects mounted icon changes.                                                                 |
+| `appendContent(...nodes)`, `clearContent()` | Append DOM nodes or clear the content container.                                                                                                                 |
+| `mount(container, position)`                | Insert the panel first or last in the container. Defaults to `first` without attaching window behavior.                                                          |
+| `mountWindow()`                             | Attach pending window behavior. Adaptive panels fit their content after mounting, restoration, and unmaximization. Repeated calls preserve the mounted instance. |
+| `destroy()`                                 | Destroy the associated window and remove the panel.                                                                                                              |
+
+#### Configuration resolution
+
+`resolvePanelOptions(defaults, siteDefaults, ...overrides)` returns a new object containing validated panel configuration.
+
+The function does not read site data directly, create panels, mount windows, or manage component lifecycle behavior.
+
+Site defaults apply to supported behavior properties. Identity and presentation text properties are accepted only from component defaults and subsequent override layers.
+
+Components may enforce additional constraints before constructing a panel.
 
 ### Panel icons
 
-`renderIcon()` renders named core icons. Unknown names fall back to the `pixel` icon.
+`renderIcon()` renders named core icons for panels, window controls, taskbar entries, theme groups, and other components. Icons inherit the current text color. Unknown names fall back to the `pixel` icon.
 
 #### Available icons
 
-`arrow-up`, `behance`, `bitbucket`, `bluesky`, `briefcase`, `calendar`, `chevron-left`, `chevron-right`, `close`, `codepen`, `cog`, `dev`, `discord`, `dribbble`, `envelope`, `facebook`, `github`, `gitlab`, `globe`, `instagram`, `link`, `linkedin`, `location`, `mastodon`, `maximize`, `medium`, `messenger`, `minimize`, `moon`, `newspaper`, `palette`, `phone`, `pinterest`, `pixel`, `reddit`, `restore`, `signal`, `snapchat`, `stackoverflow`, `steam`, `sun`, `system`, `telegram`, `terminal`, `threads`, `tiktok`, `twitch`, `kick`, `user`, `warning`, `whatsapp`, `x`, `youtube`
+`antranik`, `arrow-up`, `behance`, `bitbucket`, `bluesky`, `briefcase`, `calendar`, `check`, `chevron-left`, `chevron-right`, `clock`, `close`, `codepen`, `cog`, `copy`, `crypto`, `dev`, `discord`, `dribbble`, `envelope`, `ethereum`, `facebook`, `gamepad`, `git-branch`, `github`, `gitlab`, `globe`, `help`, `instagram`, `kick`, `link`, `linkedin`, `linux`, `list`, `location`, `mastodon`, `maximize`, `medium`, `messenger`, `minimize`, `monitor`, `moon`, `newspaper`, `palette`, `pause`, `phone`, `pinterest`, `pixel`, `play`, `reddit`, `refresh`, `restore`, `server`, `signal`, `snapchat`, `solana`, `stackoverflow`, `steam`, `sun`, `system`, `telegram`, `terminal`, `threads`, `tiktok`, `twitch`, `user`, `warning`, `whatsapp`, `x`, `youtube`
 
 #### Aliases
 
@@ -145,6 +178,8 @@ panel.mountWindow();
 | `email`          | `envelope`      |
 | `website`        | `globe`         |
 | `map-pin`        | `location`      |
+| `sol`            | `solana`        |
+| `eth`            | `ethereum`      |
 
 #### Usage
 
@@ -158,16 +193,58 @@ renderIcon(el, 'github');
 
 ### Window
 
-| Property or method                               | Behavior                                                                                        |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `isVisible`, `isMinimized`, `isMaximized`        | Report the current presentation. A closed or minimized window is excluded from visible windows. |
-| `canMinimize`, `canMaximize`                     | Report which actions are enabled.                                                               |
-| `focus()`                                        | Activate a visible window within its stacking tier.                                             |
-| `minimize()`, `restore()`, `toggleMinimize()`    | Minimize or restore the window. `restore()` can also reopen a closed window.                    |
-| `maximize()`, `unmaximize()`, `toggleMaximize()` | Switch between available bounds and the previous geometry.                                      |
-| `saveLayout()`                                   | Save the current geometry when the window is eligible.                                          |
-| `close()`                                        | Hide the window, reset its state, and clear its eligible saved geometry.                        |
-| `destroy()`                                      | Remove window listeners and unregister the instance.                                            |
+| Property or method                               | Behavior                                                                                                               |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `isVisible`, `isMinimized`, `isMaximized`        | Report the current presentation. A closed or minimized window is excluded from visible windows.                        |
+| `canMinimize`, `canMaximize`                     | Report which actions are enabled.                                                                                      |
+| `focus()`                                        | Activate a visible window within its stacking tier.                                                                    |
+| `minimize()`, `restore()`, `toggleMinimize()`    | Minimize or restore the window. `restore()` can also reopen a closed window.                                           |
+| `maximize()`, `unmaximize()`, `toggleMaximize()` | Switch between available bounds and the previous geometry.                                                             |
+| `addTitlebarAction(options)`                     | Add a custom titlebar action before the standard window controls and return its button.                                |
+| `fitContentHeight(options)`                      | Adjust the window height to fit its content within viewport bounds. Preserves width and prevents shrinking by default. |
+| `saveLayout()`                                   | Save the current geometry when the window is eligible.                                                                 |
+| `close()`                                        | Hide the window, reset its state, and clear its eligible saved geometry.                                               |
+| `destroy()`                                      | Remove window listeners and unregister the instance.                                                                   |
+
+#### Titlebar actions
+
+Use `addTitlebarAction()` on a mounted window to register custom actions before the standard window controls. Actions appear in registration order and inherit the shared titlebar control styles.
+
+| Option     | Behavior                                      |
+| ---------- | --------------------------------------------- |
+| `label`    | Accessible label and tooltip.                 |
+| `icon`     | Named core icon.                              |
+| `onClick`  | Function called when the action is activated. |
+| `disabled` | Initial disabled state. Defaults to `false`.  |
+
+```js
+const button = panel.window.addTitlebarAction(
+{
+    label: 'Help',
+    icon: 'help',
+    onClick: () => showHelp()
+});
+
+button.disabled = true;
+```
+
+The returned native button allows the caller to update the disabled state or remove the action.
+
+#### Responsive geometry
+
+Compact window bounds apply to viewports up to `768px` wide or `450px` high and devices matching `(hover: none) and (pointer: coarse)`.
+
+On compact viewports, restored and maximized windows use the visible viewport inside the body padding, including device safe areas. Restored windows can move and resize across the header and footer areas. Desktop windows retain viewport-wide movement bounds and the default maximized insets.
+
+Double-click or double-tap the titlebar to toggle maximization when `showMaximize` is enabled. Titlebar controls, dragging, and cancelled touch gestures do not trigger this action.
+
+Geometry is revalidated after viewport changes, restoration, and unmaximization. Automatic viewport adjustments are deferred on compact viewports and do not save window layouts. Browser zoom does not trigger automatic geometry adjustments on compact viewports.
+
+Use `fitContentHeight()` after updating dynamic window content. The method preserves the current width and adjusts the position only when required by viewport bounds.
+
+Set `growOnly` to `false` to allow the window to shrink to its content height. Hidden, maximized, dragging, and resizing windows are excluded from automatic content sizing.
+
+Automatic content sizing does not directly persist window geometry.
 
 #### Geometry persistence
 
@@ -188,18 +265,36 @@ Closing, minimizing, or destroying the foreground window restores focus to the n
 
 ### Themes
 
-| API                              | Behavior                                                                                                                         |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ThemeManager.getCurrentSite()`  | Return the active site theme from the document.                                                                                  |
-| `ThemeManager.getCurrentPanel()` | Return the shared panel theme applied to `#module`.                                                                              |
-| `ThemeManager.saveAppearance()`  | Save the current site theme and, when `#module` exists, the current panel theme. Writes require appearance saving to be enabled. |
-| `handleSelection(datasetTheme)`  | Apply a site or panel theme through a `ThemeManager` instance.                                                                   |
-| `ThemeSelector`                  | Mount the selector at its configured `target` and `position`. Defaults are `header` and `first`.                                 |
-| `ThemeSelector.destroy()`        | Remove the widget and its listeners.                                                                                             |
+| API                              | Behavior                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `ThemeManager.getCurrentSite()`  | Return the active site theme from the document.                                                  |
+| `ThemeManager.getCurrentPanel()` | Return the shared panel theme applied to `#module`.                                              |
+| `ThemeManager.saveAppearance()`  | Save the current built-in and registered themes when appearance saving is enabled.               |
+| `registerThemeGroup(config)`     | Register an independent theme group and return its selection and removal methods.                |
+| `handleSelection(datasetTheme)`  | Apply a site or panel theme through a `ThemeManager` instance.                                   |
+| `ThemeSelector`                  | Mount the selector at its configured `target` and `position`. Defaults are `header` and `first`. |
+| `ThemeSelector.destroy()`        | Remove the widget and its listeners.                                                             |
 
 Theme changes apply immediately. When saving is enabled, the logical keys `siteTheme` and `panelTheme` are stored under the installation prefix. The early script in `index.php` checks the same prefixed appearance choice before restoring `siteTheme`.
 
 An explicit panel theme selection emits `theme:panel`, including when the selected theme is already active.
+
+#### Registered theme groups
+
+Registered theme groups define a unique `id`, a `label`, an array of `options`, a `defaultValue`, and an `onChange` callback.
+
+Each option defines a `value`, a `label`, and an optional core `icon` name. Registration applies the saved value when available and valid, or the configured default otherwise.
+
+The returned object provides:
+
+| Method       | Behavior                                               |
+| ------------ | ------------------------------------------------------ |
+| `set(value)` | Apply a valid selection and update the theme selector. |
+| `destroy()`  | Remove the group without deleting saved preferences.   |
+
+Only one group can be registered for each identifier. The identifiers `site` and `panel` are reserved.
+
+Registered theme preferences use the logical storage key `theme:<id>` and follow the existing appearance-saving requirements.
 
 ## Privacy settings
 
@@ -395,9 +490,12 @@ The privacy readiness signal is a native browser event on `window`. Listen with 
 | `.site-dashed-label`, `.site-dashed-divider`                    | Shared dashed labels and dividers.                                                                                                                                                                                    |
 | `.panel-dark`, `.panel-light`                                   | Supply panel surfaces, text, accents, and control colors.                                                                                                                                                             |
 | `.core-panel`, `.core-panel-content`                            | Shared panel frame and content area.                                                                                                                                                                                  |
-| `.core-panel-header`, `.core-panel-title`, `.core-panel-icon`   | Panel title bar, title, and decorative icon.                                                                                                                                                                          |
+| `.core-panel-title`                                             | Panel title.                                                                                                                                                                                                          |
+| `.core-panel-heading`                                           | Flexible title and metadata container.                                                                                                                                                                                |
+| `.core-panel-title-metadata`                                    | Secondary titlebar text with tabular numerals.                                                                                                                                                                        |
 | `.core-panel-window`                                            | Panel with mounted window behavior.                                                                                                                                                                                   |
 | `.core-panel-controls`, `.core-panel-btn`                       | Window title-bar controls.                                                                                                                                                                                            |
+| `.core-panel-btn-action`                                        | Custom window titlebar action with shared control styling.                                                                                                                                                            |
 | `.core-button`                                                  | Shared text action for buttons and button-style links. Uses a tinted surface, accent hover state, and dashed keyboard focus indicator.                                                                                |
 | `.core-highlight`                                               | Shared utility in `css/site.css`. Its `::before` pseudo-element places a pixel to the left of the label. The pixel pulses continuously on a `2.4s` cycle when motion is enabled and stays steady with reduced motion. |
 | `.core-privacy-link`                                            | Footer button that opens the privacy dialog and shows a visible keyboard focus outline.                                                                                                                               |
@@ -408,6 +506,50 @@ The privacy readiness signal is a native browser event on `window`. Listen with 
 | `.core-pixels-canvas`, `.core-pixels-grid`, `.core-pixels-cell` | Decorative canvas, grid, and individual cells. `.is-on` marks a filled cell.                                                                                                                                          |
 
 Use `.core-button` for text actions such as **Decline**, **Allow**, and **Refresh now**. Use a native button for an action and an anchor for navigation. The shared style respects `[hidden]` and disables its transition under reduced motion.
+
+#### Compact actions and tags
+
+| Selector                    | Behavior                                                     |
+| --------------------------- | ------------------------------------------------------------ |
+| `.core-actions`             | Responsive action group with wrapping controls.              |
+| `.core-action`              | Opt-in shared action dimensions and icon spacing.            |
+| `.core-action.is-icon-only` | Square icon-only action.                                     |
+| `.core-action-icon`         | Shared action icon container.                                |
+| `.core-action-label`        | Visible action label.                                        |
+| `.core-action.is-copied`    | Successful clipboard feedback.                               |
+| `.core-tags`                | Wrapping tag collection.                                     |
+| `.core-tag`                 | Non-interactive tag label with a theme-aware hashtag prefix. |
+
+Compact actions use a height of `2rem`, with an increased height of `2.75rem` on devices with a coarse primary pointer. Icon-only actions use the same width and height. Icon-to-label spacing is `0.5rem`, and action spacing is `0.375rem`.
+
+Import reusable action helpers from `js/core/buttons.js`.
+
+| API                                        | Return value | Behavior                                                                               |
+| ------------------------------------------ | ------------ | -------------------------------------------------------------------------------------- |
+| `createActionButton(icon, label, options)` | HTMLElement  | Creates a native button or navigation anchor with an accessible label and shared icon. |
+| `setActionIcon(element, icon)`             | `void`       | Updates the action icon without replacing its label.                                   |
+| `createCopyButton(text, options)`          | Object       | Creates a clipboard action and accessible status region.                               |
+
+The `createActionButton()` options include `href` for navigation, `iconOnly` for an icon-only action, `onClick` for activation, and an optional `signal` for listener cleanup. Icon-only presentation defaults to `false`.
+
+The clipboard helper returns an object containing `button` and `status`. Append both elements to the document. Its default label is `Copy`, and its default accessible name is `Copy text`.
+
+Clipboard feedback temporarily changes the icon without altering the visible button label. Feedback resets after 1500 milliseconds. Obsolete feedback operations do not update disconnected elements.
+
+Import `createTagList(tags, options)` from `js/core/tags.js` to create a shared tag collection.
+
+Source values are normalized to lowercase, with consecutive whitespace replaced by hyphens. Leading hashtag prefixes, empty values, non-string values, and duplicate normalized tags are removed. Other punctuation is preserved.
+
+The function returns an HTMLElement or `null` when no valid values are available.
+
+| Option         | Type   | Default | Behavior                                       |
+| -------------- | ------ | ------- | ---------------------------------------------- |
+| `className`    | String | `""`    | Additional CSS classes for the tag collection. |
+| `tagClassName` | String | `""`    | Additional CSS classes for each tag.           |
+
+Additional classes do not replace the shared `.core-tags` and `.core-tag` selectors.
+
+Use `normalizeTags()` from `js/core/strings.js` when normalized tag data is needed independently of its presentation.
 
 ### Window and taskbar states
 
@@ -443,13 +585,17 @@ Use `.core-button` for text actions such as **Decline**, **Allow**, and **Refres
 
 ## Loader and stylesheets
 
-| API in `loader.js`              | Behavior                                                                       |
-| ------------------------------- | ------------------------------------------------------------------------------ |
-| `loadCSS(href)`                 | Load a stylesheet for a component or feature.                                  |
-| `waitForLoaderHidden(safetyMs)` | Wait for the loader with a safety timeout. The default is `3000` milliseconds. |
-| `waitForLoaderGone()`           | Wait until the loader finishes disappearing without a safety timeout.          |
+| API in `loader.js`              | Behavior                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `loadCSS(href)`                 | Load and deduplicate a stylesheet. Apply the configured release prefix to root-relative `/css/` paths. |
+| `waitForLoaderHidden(safetyMs)` | Wait for the loader with a safety timeout. The default is `3000` milliseconds.                         |
+| `waitForLoaderGone()`           | Wait until the loader finishes disappearing without a safety timeout.                                  |
 
-The `hidden` class starts the loader's dismissal. Effects that specifically require the completed fade can use `waitForLoaderGone()`.
+The loader continues its pixel wave until application initialization completes. The `is-hidden` class starts the loader's dismissal after the pixel disappearance sequence.
+
+Effects that require the completed fade can use `waitForLoaderGone()`.
+
+A delayed startup displays a recovery message and retry action after the configured timeout. Initialization may still complete normally.
 
 ## Site data and pixel patterns
 
@@ -472,6 +618,53 @@ The application checks schema compatibility after loading site data. A loaded co
 
 `createPixelCanvas()` defaults to `default`. Its returned element uses `.core-pixels-canvas`. Maintenance calls `createPixelCanvas('maintenance')`. See [Pixel patterns](configuration.md#pixel-patterns) for supported formats and layout calculation.
 
+### Raster grids
+
+Load `css/pixels.css` before displaying a raster grid. Assign `.core-pixel-grid` to the grid container.
+
+Import the raster functions from `js/core/pixels.js`.
+
+| API                                  | Behavior                                               |
+| ------------------------------------ | ------------------------------------------------------ |
+| `buildGrid(container, opts)`         | Create the raster grid and return `{ cells, filled }`. |
+| `rasterizePixels(pixels, opts)`      | Fill the supplied cells in order.                      |
+| `derasterizePixels(pixels, opts)`    | Clear the supplied cells in reverse order.             |
+| `playRasterize(cells, pixels, opts)` | Clear all cells before filling the target cells.       |
+| `playDerasterize(pixels, opts)`      | Clear the supplied target cells.                       |
+
+Grid options:
+
+| Option            | Default  | Behavior                                                  |
+| ----------------- | -------- | --------------------------------------------------------- |
+| `pattern`         | `[]`     | Flat pixel pattern. Truthy entries identify target cells. |
+| `cols`            | Computed | Explicit positive column count.                           |
+| `placeholder`     | `"#"`    | Text displayed in unfilled target cells.                  |
+| `showPlaceholder` | `true`   | Display placeholder text.                                 |
+| `cellClassName`   | None     | Additional CSS classes applied to each cell.              |
+
+Animation options:
+
+| Option       | Default | Behavior                                                                   |
+| ------------ | ------- | -------------------------------------------------------------------------- |
+| `animate`    | `true`  | Enable timed animation.                                                    |
+| `delay`      | `100`   | Delay in milliseconds between cells.                                       |
+| `onProgress` | None    | Callback receiving progress from `0` to `1`.                               |
+| `shouldSkip` | None    | Callback indicating whether to complete the remaining changes immediately. |
+
+Reduced motion and `animate: false` apply the final cell state without a timed sequence.
+
+Animation functions return a promise resolving to an object containing `elapsed` in seconds and, when skipped, `skipped: true`.
+
+| Selector or variable         | Purpose                                      |
+| ---------------------------- | -------------------------------------------- |
+| `.core-pixel-grid`           | Raster grid container.                       |
+| `.core-pixel-cell`           | Individual raster cell.                      |
+| `.core-pixel-cell.is-filled` | Filled raster cell.                          |
+| `.core-pixel-no-motion`      | Disable cell transitions within a container. |
+| `--core-pixel-bg`            | Filled cell background.                      |
+| `--core-pixel-border`        | Filled cell border color.                    |
+| `--core-pixel-ghost`         | Placeholder text color.                      |
+
 ## JSON placeholders
 
 `index.php` resolves tokens before embedding JSON. Built-in tokens take precedence, followed by project-wide and module-specific values. Replacement runs once. Unknown tokens remain unchanged.
@@ -481,7 +674,7 @@ The application checks schema compatibility after loading site data. A loaded co
 For a fetched or streamed payload, read the applicable embedded map and apply it explicitly:
 
 ```js
-import 
+import
 {
     readInlineData,
     resolveDataPlaceholders
@@ -517,15 +710,24 @@ JSON responses can be parsed when a server omits or mislabels `Content-Type`. Re
 
 ## HTML and URL safety
 
-| API                         | Behavior                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `DEFAULT_RULES`             | Default HTML sanitizer rules.                                                 |
-| `sanitizeHTML(html, rules)` | Filter formatted HTML using the selected rules.                               |
-| `escapeHTML(text)`          | Escape text for an HTML text context.                                         |
-| `escapeAttr(text)`          | Escape a value for a quoted HTML attribute.                                   |
-| `isSafeUrl()`               | Validate URL protocols. The default allowed protocols include HTTP and HTTPS. |
+| API                         | Behavior                                                                                                       |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `DEFAULT_RULES`             | Default HTML sanitizer rules.                                                                                  |
+| `sanitizeHTML(html, rules)` | Filter formatted HTML using the selected rules.                                                                |
+| `escapeHTML(text)`          | Escape text for an HTML text context.                                                                          |
+| `escapeAttr(text)`          | Escape a value for a quoted HTML attribute.                                                                    |
+| `isSafeUrl()`               | Validate URL protocols. The default allowed protocols include HTTP and HTTPS.                                  |
+| `setLinkTarget(link)`       | Apply current-tab navigation to same-origin links and new-tab navigation to cross-origin HTTP and HTTPS links. |
 
 Use `textContent` for plain text. Check URLs before assigning them to DOM properties. Apply separate origin or destination restrictions when the application requires them.
+
+Import `setLinkTarget()` from `js/core/security.js` to apply the shared navigation policy after assigning an anchor's destination.
+
+Same-origin links use the current browsing context. Cross-origin HTTP and HTTPS links open in a new browsing context with `noopener noreferrer`. Other protocols retain native handling.
+
+Relative destinations resolve against the document base. The helper determines the browsing target without validating the destination or replacing existing URL restrictions.
+
+The shared action button and HTML sanitizer apply this policy automatically.
 
 ## Storage
 
@@ -533,24 +735,25 @@ Use `textContent` for plain text. Check URLs before assigning them to DOM proper
 
 ### Installation keys and appearance
 
-| API                          | Behavior                                                                                                                                                |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `siteStorageKey(name)`       | Combine `name` with the installation prefix supplied by `index.php`. Throw an error if the page supplies no prefix.                                     |
-| `readAppearanceChoice()`     | Return `true` for allowed, `false` for declined, or `null` for a missing, unrecognized, or inaccessible choice.                                         |
-| `canSaveAppearance()`        | Return `true` only when an explicit saved choice enables persistence.                                                                                   |
-| `setAppearanceSaving(false)` | Record the off choice, then remove this installation's saved themes and matching window layouts. Return whether the update completed.                   |
-| `setAppearanceSaving(false)` | Revoke permission, remove this installation's saved themes and matching window layouts, then remember the refusal. Return whether the update completed. |
+| API                          | Behavior                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `siteStorageKey(name)`       | Combine `name` with the installation prefix supplied by `index.php`. Throw an error if the page supplies no prefix.                   |
+| `readAppearanceChoice()`     | Return `true` for allowed, `false` for declined, or `null` for a missing, unrecognized, or inaccessible choice.                       |
+| `canSaveAppearance()`        | Return `true` only when an explicit saved choice enables persistence.                                                                 |
+| `setAppearanceSaving(true)`  | Record the on choice and enable appearance persistence. Return whether the update completed.                                          |
+| `setAppearanceSaving(false)` | Record the off choice, then remove this installation's saved themes and matching window layouts. Return whether the update completed. |
 
 | Logical key        | Storage        | Purpose                                       |
 | ------------------ | -------------- | --------------------------------------------- |
 | `appearance`       | `localStorage` | `"1"` means allowed and `"0"` means declined. |
 | `siteTheme`        | `localStorage` | Saved site theme.                             |
 | `panelTheme`       | `localStorage` | Saved shared panel theme.                     |
+| `theme:<id>`       | `localStorage` | Saved registered theme preference.            |
 | `panel:<id>:state` | `localStorage` | Saved geometry for the identified window.     |
 
 These keys use the installation prefix. **Turn on saving** and **Keep saving** store `"1"` for `appearance`. **Keep saving off** and **Turn off and delete** store `"0"`. Opening or closing the dialog alone preserves the saved choice.
 
-Withdrawal includes stored layouts for closed windows. Old unscoped keys are left untouched because multiple installations on the same origin may have used them. If cleanup fails partway through, `setAppearanceSaving(false)` returns `false`.
+Withdrawal includes stored layouts for closed windows and preferences for unregistered theme groups. Old unscoped keys are left untouched because multiple installations on the same origin may have used them. If cleanup fails partway through, `setAppearanceSaving(false)` returns `false`.
 
 The general helpers below operate on the keys supplied by their callers. Pass `siteStorageKey(name)` when a caller requires installation scoping.
 
@@ -654,6 +857,103 @@ The function returns a handle with `url`, `refresh`, and `cancel()`, or `null` w
 
 The countdown uses an absolute deadline. Browser throttling can skip intermediate ticks. Navigation occurs at expiry without a separate zero-second callback. Refresh protection uses session storage. Block reasons include `location-changed`, `already-refreshed`, `storage`, and `navigation`.
 
+## Timers
+
+Import `TimerScope` from `js/core/timers.js`. Each instance manages an independent collection of named timers and animation frames.
+
+| API                            | Behavior                                                      |
+| ------------------------------ | ------------------------------------------------------------- |
+| `new TimerScope()`             | Create an independent timer scope.                            |
+| `timeout(name, callback, ms)`  | Schedule or replace a named timeout.                          |
+| `interval(name, callback, ms)` | Schedule or replace a named interval.                         |
+| `frame(name, callback)`        | Schedule or replace a named animation frame.                  |
+| `has(name)`                    | Check whether a named timer is registered.                    |
+| `cancel(name)`                 | Cancel a named timer and return whether it existed.           |
+| `clear()`                      | Cancel all timers while keeping the scope reusable.           |
+| `destroy()`                    | Cancel all timers and prevent further scheduling.             |
+| `inspect()`                    | Return active timer metadata without exposing native handles. |
+
+### Scheduling
+
+Timer names must be nonempty strings. Timeout and interval delays must be finite numbers between `0` and `2147483647` milliseconds.
+
+Names are unique within each scope. Scheduling an existing name replaces its previous timer, regardless of timer type.
+
+Timeouts and animation frames are removed from the scope before their callbacks execute. Intervals remain registered until cancelled. Animation frame callbacks receive the native frame timestamp.
+
+Scheduling returns `true` on success and `false` after destruction. Invalid names or callbacks throw `TypeError`. Invalid delays throw `RangeError`.
+
+```js
+import { TimerScope } from '/js/core/timers.js';
+
+const timers = new TimerScope();
+
+timers.timeout('feedback', resetFeedback, 2000);
+timers.interval('clock', updateClock, 1000);
+timers.frame('render', render);
+```
+
+### Lifecycle
+
+Use `cancel()` to stop an individual timer, `clear()` to cancel all scheduled work while keeping the scope reusable, and `destroy()` during permanent component teardown.
+
+Timer scopes do not automatically suspend when the document becomes hidden or cancel asynchronous work that has already started. Manage visibility, request cancellation, and overlapping requests separately.
+
+Countdowns should derive remaining time from a deadline rather than the number of executed timer callbacks.
+
+### Inspection
+
+`inspect()` returns an array of objects containing `name`, `type`, and `delayMs`. Supported types are `timeout`, `interval`, and `frame`. Animation frames report `null` for `delayMs`.
+
+```js
+console.table(timers.inspect());
+```
+
+Inspection does not modify the scope or expose native timer handles.
+
+## Item rotation
+
+Import `TextRotator` from `js/core/rotator.js` to manage independent item collections with timed playback and manual navigation.
+
+| API                               | Return value   | Behavior                                                                                                                                           |
+| --------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new TextRotator(items, options)` | `TextRotator`  | Creates a paused rotation instance.                                                                                                                |
+| `current`                         | Item or `null` | Returns the current item.                                                                                                                          |
+| `index`                           | Number         | Returns the zero-based display position.                                                                                                           |
+| `length`                          | Number         | Returns the collection size.                                                                                                                       |
+| `playing`                         | Boolean        | Returns the requested playback state.                                                                                                              |
+| `start()`                         | `void`         | Starts or resumes automatic playback.                                                                                                              |
+| `pause()`                         | `void`         | Pauses automatic playback without changing the item.                                                                                               |
+| `setSuspended(suspended)`         | `void`         | Temporarily suspends or restores scheduling without changing the requested playback state.                                                         |
+| `next()`                          | `void`         | Advances one item with wraparound.                                                                                                                 |
+| `previous()`                      | `void`         | Returns one item with wraparound.                                                                                                                  |
+| `select(item)`                    | Boolean        | Selects an existing item without changing the requested playback state. Returns `false` when the item is unavailable or the instance is destroyed. |
+| `destroy()`                       | `void`         | Releases timers and prevents further navigation.                                                                                                   |
+
+The constructor accepts the following options:
+
+| Option       | Type               | Default | Behavior                                               |
+| ------------ | ------------------ | ------- | ------------------------------------------------------ |
+| `intervalMs` | Integer            | `15000` | Time between automatic changes in milliseconds.        |
+| `shuffle`    | Boolean            | `false` | Shuffle the collection once when creating an instance. |
+| `onChange`   | Function or `null` | `null`  | Callback invoked after an item changes.                |
+
+Intervals must be integers between 1000 and 2147483647 milliseconds. Invalid intervals throw a `RangeError`.
+
+The collection is copied when constructing an instance. Shuffling occurs once when enabled.
+
+The `onChange` callback receives the current item, its zero-based index, and either `manual` or `automatic` as the change reason.
+
+Automatic rotation and manual navigation require at least two items. Empty and single-item collections remain unchanged.
+
+Starting playback or ending a temporary suspension schedules a new complete interval.
+
+Manual navigation preserves the requested playback state and restarts scheduling when automatic playback is active and not suspended.
+
+Direct selection uses item identity within the active collection. Selecting a different item invokes `onChange` with the `manual` reason. Selecting the current item succeeds without triggering another change.
+
+Consumers handle presentation, accessibility, document visibility, and motion preferences.
+
 ## Utilities
 
 ### Dates and time
@@ -676,13 +976,16 @@ For example, `20261210143000` means December 10, 2026 at 14:30 UTC. In Athens, f
 
 ### Strings and email
 
-| API                                             | Behavior                                              |
-| ----------------------------------------------- | ----------------------------------------------------- |
-| `formatMessage()`                               | Resolve message templates and substitution variables. |
-| `truncate()`, `slugify()`                       | Shorten text or create a slug.                        |
-| `splitParagraphs()`                             | Split paragraphs across supported line endings.       |
-| `longestCommonPrefix()`                         | Find the prefix shared by a collection of strings.    |
-| `maskEmail()`, `encodeEmail()`, `decodeEmail()` | Mask, encode, or decode an email representation.      |
+| API                                             | Behavior                                                                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `formatMessage()`                               | Resolve message templates and substitution variables.                                                                      |
+| `truncate()`, `slugify()`                       | Shorten text or create a slug.                                                                                             |
+| `buildPath()`                                   | Construct a root-relative path by encoding individual path segments.                                                       |
+| `formatTag()`                                   | Format lowercase, hyphen-separated tags while preserving punctuation and removing leading hashtag prefixes.                |
+| `normalizeTags()`                               | Normalize an array of tags, discard invalid and empty values, and remove duplicates while preserving their original order. |
+| `splitParagraphs()`                             | Split paragraphs across supported line endings.                                                                            |
+| `longestCommonPrefix()`                         | Find the prefix shared by a collection of strings.                                                                         |
+| `maskEmail()`, `encodeEmail()`, `decodeEmail()` | Mask, encode, or decode an email representation.                                                                           |
 
 ### Validation
 
@@ -690,17 +993,62 @@ For example, `20261210143000` means December 10, 2026 at 14:30 UTC. In Athens, f
 
 `validateStatusPayload()` validates remote status data against caller-supplied status values, date rules, and URL requirements. Rejected payloads return `null`. Validate application-specific fields separately.
 
+### Project data
+
+Import shared project data helpers from `js/core/projects.js`.
+
+| Code | Status        | Requires `setAt` |
+| ---- | ------------- | ---------------- |
+| `1`  | `shipped`     | No               |
+| `2`  | `development` | Yes              |
+| `3`  | `paused`      | Yes              |
+| `4`  | `scheduled`   | Yes              |
+
+| API                                     | Behavior                                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `PROJECT_STATUS_CODES`                  | Immutable mapping of numeric status codes to canonical names.                                                |
+| `PROJECT_STATUSES`                      | Immutable array of canonical status names in their established order.                                        |
+| `normalizeProjectStatus(input)`         | Normalize a supported status code, numeric string, or canonical name. Returns `null` for unsupported values. |
+| `isProjectStatus(input)`                | Check whether a value is a canonical status name without coercion.                                           |
+| `requiresProjectSetAt(status)`          | Check whether a canonical status requires `setAt`.                                                           |
+| `mapProjectLinks(links, options)`       | Return keyed links or convert supported legacy arrays without validating URLs.                               |
+| `normalizeProjectLinks(links, options)` | Normalize project links and discard invalid entries individually.                                            |
+
+Link options:
+
+| Option             | Default               | Behavior                                                                        |
+| ------------------ | --------------------- | ------------------------------------------------------------------------------- |
+| `allowLegacy`      | `false`               | Accept legacy link arrays and generate identifiers from their original indexes. |
+| `preserveMetadata` | `false`               | Retain additional link fields when normalizing links.                           |
+| `allowedProtocols` | `["http:", "https:"]` | Permitted URL protocols when normalizing links.                                 |
+
+`mapProjectLinks()` accepts only `allowLegacy` and preserves existing keyed link objects.
+
+`normalizeProjectLinks()` requires a non-empty string `url` that passes the shared URL validator. Without `preserveMetadata`, non-string labels normalize to `null`.
+
+Link mapping does not establish URL safety. Validate mapped links before rendering them when required by the application.
+
+Validate module-specific payload and date requirements separately.
+
 ### General helpers
 
-| Category             | APIs                                     |
-| -------------------- | ---------------------------------------- |
-| Seeded random values | `seededRandom()`, `resetSeed()`          |
-| Timing               | `wait()`, `debounce()`, `throttle()`     |
-| Math and arrays      | `clamp()`, `shuffle()`                   |
-| DOM and motion       | `isAtBottom()`, `prefersReducedMotion()` |
-| Clipboard            | `copyToClipboard()`                      |
+| Category             | APIs                                                                  |
+| -------------------- | --------------------------------------------------------------------- |
+| Seeded random values | `seededRandom()`, `resetSeed()`, `createSeededRandom()`               |
+| Timing               | `wait()`, `debounce()`, `throttle()`                                  |
+| Math and arrays      | `clamp()`, `shuffle()`                                                |
+| DOM and motion       | `isAtBottom()`, `getScrollTargetPosition()`, `prefersReducedMotion()` |
+| Clipboard            | `copyToClipboard()`                                                   |
 
-`resetSeed()` defaults to `42`. `debounce()` returns a wrapper with `cancel()`. `copyToClipboard()` uses the Clipboard API in supported secure contexts and attempts a fallback when necessary.
+`resetSeed()` defaults to `42`. `createSeededRandom()` returns an independent generator without changing the shared seed. Its initial seed defaults to `42`, and each invocation returns a value in the range `[0, 1)`.
+
+`debounce()` returns a wrapper with `cancel()`. `copyToClipboard()` uses the Clipboard API in supported secure contexts and attempts a fallback when necessary.
+
+`getScrollTargetPosition(container, target)` returns the vertical scroll position needed to reveal a descendant within its scroll container. It returns the current scroll position when the target is already visible and `null` when the target or container is unavailable.
+
+For targets taller than the scroll viewport, visibility is determined by the leading edge. Returned positions remain within the scrollable bounds. The helper does not change scrolling, focus, or document state.
+
+For named scheduling and component lifecycle cleanup, use `TimerScope`. See [Timers](#timers).
 
 ## Version registry
 

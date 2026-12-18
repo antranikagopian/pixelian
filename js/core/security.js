@@ -1,5 +1,5 @@
 /**
- * URL protocol validation for links, resources, and navigation.
+ * URL protocol validation and link-target handling.
  *
  * @copyright Copyright (c) 2026 Antranik Agopian
  * @license Pixelian License (see LICENSE)
@@ -46,4 +46,34 @@ export function isSafeUrl(url, { allowedProtocols = ['http:', 'https:'] } = {})
     {
         return false;
     }
+}
+
+/**
+ * Apply the browsing target for a navigation link.
+ *
+ * Cross-origin HTTP links open in a separate browsing context.
+ * Other links retain native navigation behavior.
+ *
+ * @param {HTMLAnchorElement} link - Navigation link.
+ */
+export function setLinkTarget(link)
+{
+    const href = link.getAttribute('href');
+
+    link.removeAttribute('target');
+
+    if (!href) return;
+
+    try
+    {
+        const url = new URL(href, document.baseURI);
+
+        if ((url.protocol === 'http:' || url.protocol === 'https:') && url.origin !== window.location.origin)
+        {
+            link.target = '_blank';
+            link.relList.remove('opener');
+            link.relList.add('noopener', 'noreferrer');
+        }
+    }
+    catch {}
 }
