@@ -487,6 +487,18 @@ foreach ($activeModules as $name)
             /* BASE */
             --site-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             --site-font-size-base: 1rem;
+
+            --fs-ui-lg: 0.875rem;
+            --fs-ui-md: 0.8125rem;
+            --fs-ui-sm: 0.75rem;
+            --fs-ui-xs: 0.6875rem;
+
+            --site-control-size-sm: 1.75rem;
+            --site-control-size-md: 2.125rem;
+            --site-control-size-lg: 2.5rem;
+            --site-control-icon-size: 1rem;
+            --site-control-gap: 0.375rem;
+
             --site-bg-dark: #000000;
             --site-text-dark: #ffffff;
             --site-accent-dark: #4cffb0;

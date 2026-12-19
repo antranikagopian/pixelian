@@ -104,16 +104,32 @@ export function formatTag(text)
  * Normalize unique, nonempty tags in their original order.
  *
  * @param {string[]} tags - Source tag values.
- * @returns {string[]} Normalized tags.
+ * @param {Object} [options] - Label formatting options.
+ * @param {boolean} [options.preserveLabels=false] - Preserve labels.
+ * @returns {string[]} Unique tags or display labels.
  */
-export function normalizeTags(tags)
+export function normalizeTags(tags, { preserveLabels = false } = {})
 {
     if (!Array.isArray(tags)) return [];
 
-    return [...new Set(tags
-        .filter(tag => typeof tag === 'string')
-        .map(tag => formatTag(tag))
-        .filter(Boolean))];
+    const values = new Map();
+
+    for (const tag of tags)
+    {
+        if (typeof tag !== 'string') continue;
+
+        const key = formatTag(tag);
+
+        if (!key || values.has(key)) continue;
+
+        const label = preserveLabels
+            ? tag.trim().replace(/^#+\s*/, '')
+            : key;
+
+        values.set(key, label);
+    }
+
+    return [...values.values()];
 }
 
 /**

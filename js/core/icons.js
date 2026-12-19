@@ -322,6 +322,18 @@ export const ICON_ARROW_UP = `<svg viewBox="0 0 16 16" width="1em" height="1em" 
   <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
+export const ICON_ARROW_RIGHT = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M3 8h10M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+export const ICON_ARROW_DOWN = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M8 3v10M3.5 8.5L8 13l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+export const ICON_ARROW_LEFT = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d="M13 8H3M7.5 3.5L3 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
 export const ICON_CHEVRON_LEFT = `<svg viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
   <path d="m10 3-5 5 5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
@@ -474,6 +486,9 @@ const ICONS = Object.freeze({
 
     // Navigation
     'arrow-up': ICON_ARROW_UP,
+    'arrow-right': ICON_ARROW_RIGHT,
+    'arrow-down': ICON_ARROW_DOWN,
+    'arrow-left': ICON_ARROW_LEFT,
     'chevron-left': ICON_CHEVRON_LEFT,
     'chevron-right': ICON_CHEVRON_RIGHT,
 

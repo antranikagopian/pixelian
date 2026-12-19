@@ -13,7 +13,7 @@ import { normalizeTags } from './strings.js';
 /* PUBLIC API */
 
 /**
- * Create a collection of normalized, unique text tags.
+ * Create a labeled collection of unique text tags.
  *
  * @param {string[]} tags - Source tag values.
  * @param {Object} [options] - Additional styling classes.
@@ -23,13 +23,22 @@ import { normalizeTags } from './strings.js';
  */
 export function createTagList(tags, { className = '', tagClassName = '' } = {})
 {
-    const values = normalizeTags(tags);
+    const values = normalizeTags(tags, { preserveLabels: true });
 
     if (!values.length) return null;
 
     const container = document.createElement('div');
 
     container.className = ['core-tags', className].filter(Boolean).join(' ');
+
+    const label = document.createElement('span');
+
+    label.className = 'core-meta-label';
+    label.textContent = 'Tags:';
+
+    const list = document.createElement('div');
+
+    list.className = 'core-tag-list';
 
     for (const value of values)
     {
@@ -38,8 +47,15 @@ export function createTagList(tags, { className = '', tagClassName = '' } = {})
         tag.className = ['core-tag', tagClassName].filter(Boolean).join(' ');
         tag.textContent = value;
 
-        container.appendChild(tag);
+        if (list.childElementCount)
+        {
+            list.append(' ');
+        }
+
+        list.appendChild(tag);
     }
+
+    container.append(label, ' ', list);
 
     return container;
 }

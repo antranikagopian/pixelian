@@ -165,7 +165,7 @@ Components may enforce additional constraints before constructing a panel.
 
 #### Available icons
 
-`antranik`, `arrow-up`, `behance`, `bitbucket`, `bluesky`, `briefcase`, `calendar`, `check`, `chevron-left`, `chevron-right`, `clock`, `close`, `codepen`, `cog`, `copy`, `crypto`, `dev`, `discord`, `dribbble`, `envelope`, `ethereum`, `facebook`, `gamepad`, `git-branch`, `github`, `gitlab`, `globe`, `help`, `instagram`, `kick`, `link`, `linkedin`, `linux`, `list`, `location`, `mastodon`, `maximize`, `medium`, `messenger`, `minimize`, `monitor`, `moon`, `newspaper`, `palette`, `pause`, `phone`, `pinterest`, `pixel`, `play`, `reddit`, `refresh`, `restore`, `server`, `signal`, `snapchat`, `solana`, `stackoverflow`, `steam`, `sun`, `system`, `telegram`, `terminal`, `threads`, `tiktok`, `twitch`, `user`, `warning`, `whatsapp`, `x`, `youtube`
+`antranik`, `arrow-down`, `arrow-left`, `arrow-right`, `arrow-up`, `behance`, `bitbucket`, `bluesky`, `briefcase`, `calendar`, `check`, `chevron-left`, `chevron-right`, `clock`, `close`, `codepen`, `cog`, `copy`, `crypto`, `dev`, `discord`, `dribbble`, `envelope`, `ethereum`, `facebook`, `gamepad`, `git-branch`, `github`, `gitlab`, `globe`, `help`, `instagram`, `kick`, `link`, `linkedin`, `linux`, `list`, `location`, `mastodon`, `maximize`, `medium`, `messenger`, `minimize`, `monitor`, `moon`, `newspaper`, `palette`, `pause`, `phone`, `pinterest`, `pixel`, `play`, `reddit`, `refresh`, `restore`, `server`, `signal`, `snapchat`, `solana`, `stackoverflow`, `steam`, `sun`, `system`, `telegram`, `terminal`, `threads`, `tiktok`, `twitch`, `user`, `warning`, `whatsapp`, `x`, `youtube`
 
 #### Aliases
 
@@ -509,18 +509,20 @@ Use `.core-button` for text actions such as **Decline**, **Allow**, and **Refres
 
 #### Compact actions and tags
 
-| Selector                    | Behavior                                                     |
-| --------------------------- | ------------------------------------------------------------ |
-| `.core-actions`             | Responsive action group with wrapping controls.              |
-| `.core-action`              | Opt-in shared action dimensions and icon spacing.            |
-| `.core-action.is-icon-only` | Square icon-only action.                                     |
-| `.core-action-icon`         | Shared action icon container.                                |
-| `.core-action-label`        | Visible action label.                                        |
-| `.core-action.is-copied`    | Successful clipboard feedback.                               |
-| `.core-tags`                | Wrapping tag collection.                                     |
-| `.core-tag`                 | Non-interactive tag label with a theme-aware hashtag prefix. |
+| Selector                    | Behavior                                          |
+| --------------------------- | ------------------------------------------------- |
+| `.core-actions`             | Responsive action group with wrapping controls.   |
+| `.core-action`              | Opt-in shared action dimensions and icon spacing. |
+| `.core-action.is-icon-only` | Square icon-only action.                          |
+| `.core-action-icon`         | Shared action icon container.                     |
+| `.core-action-label`        | Visible action label.                             |
+| `.core-action.is-copied`    | Successful clipboard feedback.                    |
+| `.core-meta-label`          | Semibold, theme-aware metadata field label.       |
+| `.core-tags`                | Labeled tag collection with responsive wrapping.  |
+| `.core-tag-list`            | Wrapping collection of individual tags.           |
+| `.core-tag`                 | Non-interactive tag with muted square separators. |
 
-Compact actions use a height of `2rem`, with an increased height of `2.75rem` on devices with a coarse primary pointer. Icon-only actions use the same width and height. Icon-to-label spacing is `0.5rem`, and action spacing is `0.375rem`.
+Compact actions use `--site-control-size-md` for their height across desktop and mobile layouts. Icon-only actions use the same width and height. Icon-to-label and action spacing use `--site-control-gap`.
 
 Import reusable action helpers from `js/core/buttons.js`.
 
@@ -538,18 +540,22 @@ Clipboard feedback temporarily changes the icon without altering the visible but
 
 Import `createTagList(tags, options)` from `js/core/tags.js` to create a shared tag collection.
 
-Source values are normalized to lowercase, with consecutive whitespace replaced by hyphens. Leading hashtag prefixes, empty values, non-string values, and duplicate normalized tags are removed. Other punctuation is preserved.
+Tag collections display a semibold `Tags:` label followed by individual tags separated by muted squares. Wrapped rows align beneath the first tag.
 
-The function returns an HTMLElement or `null` when no valid values are available.
+Displayed tags preserve their original capitalization, spacing, and punctuation. Leading hashtag prefixes, empty values, non-string values, and duplicate normalized tags are removed.
+
+Metadata field labels use `.core-meta-label` for consistent font weight and theme-aware coloring.
+
+The function returns an HTMLElement or `null` when no valid values are available. Empty collections omit both the label and tag values.
 
 | Option         | Type   | Default | Behavior                                       |
 | -------------- | ------ | ------- | ---------------------------------------------- |
 | `className`    | String | `""`    | Additional CSS classes for the tag collection. |
 | `tagClassName` | String | `""`    | Additional CSS classes for each tag.           |
 
-Additional classes do not replace the shared `.core-tags` and `.core-tag` selectors.
+Additional classes do not replace the shared `.core-tags` and `.core-tag` selectors. Individual tags are contained within `.core-tag-list`, following the `.core-meta-label` element.
 
-Use `normalizeTags()` from `js/core/strings.js` when normalized tag data is needed independently of its presentation.
+Use `normalizeTags()` from `js/core/strings.js` when normalized tag data or display labels are needed independently of their presentation. See [Strings and email](#strings-and-email).
 
 ### Window and taskbar states
 
@@ -582,6 +588,11 @@ Use `normalizeTags()` from `js/core/strings.js` when normalized tag data is need
 | `--panel-text`, `--panel-text-rgb`, `--panel-accent`                     | Panel text, opacity-aware colors, and active accent.              |
 | `--panel-btn-border`, `--panel-btn-hover-bg`, `--panel-btn-hover-border` | Panel control borders and hover styling.                          |
 | `--panel-shadow`, `--panel-shadow-focus`                                 | Normal and focused window shadows.                                |
+| `--site-control-size-sm`                                                 | Small control size (`1.75rem`).                                   |
+| `--site-control-size-md`                                                 | Compact control size (`2rem`).                                    |
+| `--site-control-size-lg`                                                 | Regular control size (`2.5rem`).                                  |
+| `--site-control-icon-size`                                               | Standard control icon size (`1rem`).                              |
+| `--site-control-gap`                                                     | Shared icon-to-label and action spacing (`0.375rem`).             |
 
 ## Loader and stylesheets
 
@@ -976,16 +987,24 @@ For example, `20261210143000` means December 10, 2026 at 14:30 UTC. In Athens, f
 
 ### Strings and email
 
-| API                                             | Behavior                                                                                                                   |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `formatMessage()`                               | Resolve message templates and substitution variables.                                                                      |
-| `truncate()`, `slugify()`                       | Shorten text or create a slug.                                                                                             |
-| `buildPath()`                                   | Construct a root-relative path by encoding individual path segments.                                                       |
-| `formatTag()`                                   | Format lowercase, hyphen-separated tags while preserving punctuation and removing leading hashtag prefixes.                |
-| `normalizeTags()`                               | Normalize an array of tags, discard invalid and empty values, and remove duplicates while preserving their original order. |
-| `splitParagraphs()`                             | Split paragraphs across supported line endings.                                                                            |
-| `longestCommonPrefix()`                         | Find the prefix shared by a collection of strings.                                                                         |
-| `maskEmail()`, `encodeEmail()`, `decodeEmail()` | Mask, encode, or decode an email representation.                                                                           |
+| API                                             | Behavior                                                                                                    |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `formatMessage()`                               | Resolve message templates and substitution variables.                                                       |
+| `truncate()`, `slugify()`                       | Shorten text or create a slug.                                                                              |
+| `buildPath()`                                   | Construct a root-relative path by encoding individual path segments.                                        |
+| `formatTag()`                                   | Format lowercase, hyphen-separated tags while preserving punctuation and removing leading hashtag prefixes. |
+| `normalizeTags(tags, options)`                  | Normalize unique tags in their original order, with optional preservation of display labels.                |
+| `splitParagraphs()`                             | Split paragraphs across supported line endings.                                                             |
+| `longestCommonPrefix()`                         | Find the prefix shared by a collection of strings.                                                          |
+| `maskEmail()`, `encodeEmail()`, `decodeEmail()` | Mask, encode, or decode an email representation.                                                            |
+
+The `normalizeTags()` function accepts an optional options object.
+
+| Option           | Type    | Default | Behavior                                                    |
+| ---------------- | ------- | ------- | ----------------------------------------------------------- |
+| `preserveLabels` | Boolean | `false` | Preserve original capitalization, spacing, and punctuation. |
+
+By default, tags use lowercase, hyphen-separated formatting. Both modes remove leading hashtag prefixes, invalid and empty values, and duplicate normalized values while preserving their original order. The first valid occurrence of each normalized value is retained.
 
 ### Validation
 

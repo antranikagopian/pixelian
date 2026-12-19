@@ -122,7 +122,7 @@ footer .legal .core-privacy-link
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--site-control-gap);
     margin-top: 0.25rem;
 }
 
