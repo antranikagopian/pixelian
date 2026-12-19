@@ -7,6 +7,26 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-19
+
+### Added
+
+- Shared SVG icons for left, right, and downward directions.
+- Optional display label preservation through `normalizeTags()` with normalized duplicate detection.
+
+### Changed
+
+- Centralize shared interface typography, control dimensions, icon sizing, and action spacing.
+- Present shared tags with semibold labels, muted square separators, and original capitalization, spacing, and punctuation.
+
+### Fixed
+
+- Normalize button dimensions and spacing across desktop and mobile layouts.
+- Align mobile taskbar icon dimensions and button spacing with shared action styles.
+- Improve typography consistency across panels, controls, and dialogs.
+- Normalize action spacing in privacy and update dialogs.
+- Improve tag wrapping on narrow layouts and remove conflicting shared tag styles.
+
 ## [3.1.0] - 2026-12-18
 
 ### Added
@@ -275,7 +295,9 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Establish `@modified-by` attribution for changes to shipped files.
 - Define `Powered by Antranik.dev` and `Extends Antranik.dev` attribution rules.
 
-[Unreleased]: ../../compare/v3.1.0...HEAD
+[Unreleased]: ../../compare/v3.2.0...HEAD
+
+[3.2.0]: ../../compare/v3.1.0...v3.2.0
 
 [3.1.0]: ../../compare/v3.0.0...v3.1.0
 
