@@ -1,7 +1,9 @@
 # DEFAULT LINE ENDINGS
+
 * text=auto eol=lf
 
 # BINARY FILES
+
 *.png    binary
 *.jpg    binary
 *.jpeg   binary
@@ -27,6 +29,7 @@
 *.ai     binary
 
 # TEXT FILES
+
 *.md           text eol=lf
 *.markdown     text eol=lf
 *.js           text eol=lf
@@ -46,10 +49,12 @@
 *.yaml         text eol=lf
 
 # GITHUB LINGUIST
+
 *.css  linguist-vendored=false
 *.js   linguist-vendored=false
 *.mjs  linguist-vendored=false
 
 # DOCUMENTATION FILES
+
 *.md        linguist-documentation
 *.markdown  linguist-documentation

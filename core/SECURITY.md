@@ -22,8 +22,8 @@ Security fixes target the latest supported minor release. See the [CHANGELOG](CH
 | In scope                                                                                   | Outside this policy                                                  |
 | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
 | The shipped PHP entry point, application initialization, core services, and module loader. | Independently distributed modules and application-specific backends. |
-| The included Card module, frontend assets, configuration, and setup script.                | Vulnerabilities introduced by application modifications.             |
-| The reference nginx configuration.                                                         | Deployment-specific settings outside the supplied configuration.     |
+| The included Card module, frontend assets, and configuration.                              | Vulnerabilities introduced by application modifications.             |
+| Pixelian Installer and the standalone pages and server configuration examples.             | Deployment-specific settings outside the supplied configuration.     |
 
 ## Response
 

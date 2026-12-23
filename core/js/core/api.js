@@ -37,17 +37,17 @@ export class ApiError extends Error
 
 /* HELPERS */
 
-/** 
- * HTML error response detection. Raw HTML error pages are unsuitable 
- * for display as messages. 
+/**
+ * HTML error response detection. Raw HTML error pages
+ * are unsuitable for display as messages.
  */
 function isHTMLContent(text)
 {
     return typeof text === 'string' && /^\s*</.test(text);
 }
 
-/** 
- * Missing response message. 
+/**
+ * Missing response message.
  */
 function statusMessage(status)
 {
@@ -70,7 +70,7 @@ function statusMessage(status)
 
 /* REQUEST */
 
-/** 
+/**
  * Shared response handling.
  */
 async function doFetch(url, { method = 'GET', headers = {}, body, timeout } = {})
@@ -165,7 +165,7 @@ async function doFetch(url, { method = 'GET', headers = {}, body, timeout } = {}
     return data;
 }
 
-/** 
+/**
  * Same-origin request headers.
  */
 async function request(method, path, body, options = {})
@@ -249,7 +249,7 @@ export function fetchExternalJSON(url, { timeout, headers = {} } = {})
 
 /**
  * Same-origin GET.
- * 
+ *
  * @param {string} path - Path relative to /api.
  * @param {Object} [options]
  * @param {number} [options.timeout] - Timeout in milliseconds.
@@ -261,7 +261,7 @@ export const apiGet = (path, options) =>
 
 /**
  * POST with a JSON body.
- * 
+ *
  * @param {string} path - Path relative to /api.
  * @param {*} body - JSON-serializable request body.
  * @param {Object} [options]
@@ -274,7 +274,7 @@ export const apiPost = (path, body, options) =>
 
 /**
  * PUT for complete resource replacement.
- * 
+ *
  * @param {string} path - Path relative to /api.
  * @param {*} body - JSON-serializable request body.
  * @param {Object} [options]
@@ -287,7 +287,7 @@ export const apiPut = (path, body, options) =>
 
 /**
  * PATCH for partial resource updates.
- * 
+ *
  * @param {string} path - Path relative to /api.
  * @param {*} body - JSON-serializable request body.
  * @param {Object} [options]
@@ -300,7 +300,7 @@ export const apiPatch = (path, body, options) =>
 
 /**
  * DELETE without a request body.
- * 
+ *
  * @param {string} path - Path relative to /api.
  * @param {Object} [options]
  * @param {number} [options.timeout] - Timeout in milliseconds.

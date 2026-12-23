@@ -26,7 +26,7 @@ export const MONTHS =
 
 /* HELPERS */
 
-/** 
+/**
  * Four-digit local years below 0100.
  */
 function createLocalDate(year, monthIndex, day, hours = 0, minutes = 0, seconds = 0)
@@ -37,8 +37,8 @@ function createLocalDate(year, monthIndex, day, hours = 0, minutes = 0, seconds 
     return date;
 }
 
-/** 
- * UTC offset at the displayed instant. 
+/**
+ * UTC offset at the displayed instant.
  */
 function formatLocalOffset(date)
 {
@@ -55,7 +55,7 @@ function formatLocalOffset(date)
 
 /**
  * Two-digit minimum width.
- * 
+ *
  * @param {number} n - Number to format.
  * @returns {string} Padded number.
  */

@@ -1,61 +1,70 @@
 # Pixelian
 
-Pixelian is a source-available, modular foundation for PHP projects, created by Antranik Agopian. It provides a configurable site shell, reusable interface components, shared services, and an extensible module system.
+Pixelian is a source-available, modular foundation for PHP projects, created by Antranik Agopian.
 
-The name combines *pixel* with the Armenian surname suffix *-ian*, representing a family of pixels.
+The name combines **pixel** with the Armenian surname suffix **-ian**, representing a family of pixels.
 
-## Features
+## Components
 
-- Draggable, resizable windows with keyboard focus management and taskbar controls.
-- Independent site and panel themes, with opt-in storage for theme preferences and window layouts.
-- Named pixel patterns for branding, error screens, and the maintenance page.
-- Maintenance mode with UTC completion estimates, revised estimates, custom messages, and refresh controls.
-- Configurable module placement, dependency checks, and scoped JSON placeholders.
-- Shared services for HTTP requests, browser storage, status polling, and Server-Sent Events (SSE).
-- Shared timers, item rotation, and pixel rendering utilities.
-- Reusable action buttons, clipboard feedback, and theme-aware tag presentation.
-- Deployment update detection with visitor-controlled refresh behavior.
-- Optional standalone domain forwarding and HTTP error pages.
+| Component                     | Covers                                                           |
+| ----------------------------- | ---------------------------------------------------------------- |
+| [Core](core/README.md)        | Site shell, shared components, services, and module integration. |
+| [Installer](#installation)    | Project installation and configuration.                          |
+| [Modules](modules/README.md)  | Independent extensions for Pixelian Core.                        |
+| [Examples](#standalone-pages) | Standalone pages and an nginx configuration reference.           |
 
-## Requirements
+## Installation
 
-- PHP `8.4.27` or newer.
-- A modern browser with JavaScript enabled.
-- nginx `1.26.3` or newer for the documented production setup. Local development can use PHP's built-in server.
+Use the Pixelian repository source or the Core release archive to install Core and any available additional modules.
 
-## Quick start
+The Installer requires Bash, PHP `8.4.27` or newer, and standard GNU utilities. Run as the project user, not root. Specify a new destination directory whose parent already exists, outside the source repository and any existing Git checkout.
 
-From the repository root, run the setup script and start the local development server:
+From the source directory, run:
 
 ```bash
-./setup.sh
+./install.sh --destination=../my-project
+
+cd ../my-project
 php -S localhost:8000
 ```
 
-Open [localhost:8000](http://localhost:8000) to view the site. Use the setup script's optional cleanup only in a separate deployment copy.
+Open [localhost:8000](http://localhost:8000) to view the site.
 
-| File                     | What to configure                                                  |
-| ------------------------ | ------------------------------------------------------------------ |
-| `data/site.json`         | Branding, footer, pixel artwork, and maintenance settings.         |
-| `data/modules.json`      | Active modules, mount positions, and module-specific placeholders. |
-| `data/card.json`         | Content displayed by the included Card module.                     |
-| `data/placeholders.json` | Optional project-wide placeholders.                                |
-| `index.php`              | Page metadata, loader settings, and navigation error messages.     |
+The default installation includes Core and its bundled Card module. Additional modules may be selected by specifying their names when their sources are available.
 
-The `schemaVersion` in `data/site.json` must match `CORE_SITE_DATA_SCHEMA` in `js/core/config.js`. When upgrading an existing site, follow the [schema migration instructions](docs/configuration.md#schema-migration).
+The Installer requests the required project details, replaces supported placeholders, and registers the selected modules. Existing destination directories are not modified.
 
-## Scope
+The Installer copies only runtime files and required legal notices. Identical component licenses share a single root `LICENSE`. Documentation and development files remain in the source distribution.
 
-Pixelian currently focuses on the frontend, providing a configurable site shell, reusable interface components, shared services, a module system, and maintenance functionality. Applications are responsible for their own content, backend logic, authentication, and authorization.
+### Standalone pages
+
+Set up standalone pages independently when Core is not required:
+
+```bash
+./install.sh redirect --destination=../forwarding
+./install.sh error --destination=../error-pages
+```
+
+Include `redirect` or `error` alongside Core and module names when required. Review the error-specific placeholders before deploying the HTTP error page.
+
+Adapt [nginx.example.conf](examples/nginx.example.conf) separately for production deployment. See [Deployment](core/docs/deployment.md) for server configuration and standalone page guidance.
+
+### Options
+
+| Option                 | Covers                                       |
+| ---------------------- | -------------------------------------------- |
+| `--destination=<path>` | New project directory.                       |
+| `--version`            | Release version.                             |
+| `-h`, `--help`         | Available components, options, and examples. |
 
 ## License
 
-See [LICENSE](LICENSE) for usage, distribution, and attribution requirements.
+See [LICENSE](LICENSE) for usage, distribution, and attribution requirements. Each independently distributed component includes its applicable license.
 
 ## Documentation
 
-| Document                  | Covers                                                        |
-| ------------------------- | ------------------------------------------------------------- |
-| [GUIDE](GUIDE.md)         | Architecture, startup, and the technical documentation index. |
-| [CHANGELOG](CHANGELOG.md) | Release history, compatibility changes, and migrations.       |
-| [SECURITY](SECURITY.md)   | Supported releases and private vulnerability reporting.       |
+| Document                            | Covers                                                        |
+| ----------------------------------- | ------------------------------------------------------------- |
+| [Core GUIDE](core/GUIDE.md)         | Architecture, startup, and the technical documentation index. |
+| [Core CHANGELOG](core/CHANGELOG.md) | Release history, compatibility changes, and migrations.       |
+| [Core SECURITY](core/SECURITY.md)   | Supported releases and private vulnerability reporting.       |

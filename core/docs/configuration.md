@@ -88,7 +88,7 @@ The following `data/site.json` example enables branding and leaves maintenance d
         "savingOff": "You can change your theme and window layout for this visit. Turn on saving if you'd like this browser to remember them next time.\n\nYou can turn saving off and delete these preferences at any time.",
         "savingOn": "This browser remembers your theme and window layout for future visits.\n\nTurn off saving to delete these preferences. Your browser will remember that saving is off."
     },
-    "copyright": "&copy; {year} YourCopyright",
+    "copyright": "© {year} YourCopyright",
     "attribution": "Powered by <a href=\"https://pixelian.dev\" target=\"_blank\" rel=\"noopener noreferrer\">Pixelian.dev</a>",
     "showAttribution": true
 }

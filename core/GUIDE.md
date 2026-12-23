@@ -1,6 +1,6 @@
-# Pixelian guide
+# Pixelian Core guide
 
-Pixelian renders the initial page in `index.php` and starts the browser application through `js/app.js`. For installation and local development, see the [README](README.md).
+Pixelian Core renders the initial page in `index.php` and starts the browser application through `js/app.js`. For installation and local development, see the [README](README.md).
 
 ## Documentation
 

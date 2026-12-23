@@ -1,0 +1,9 @@
+{
+    "modules":
+    [
+        {
+            "name": "card",
+            "target": "#module"
+        }
+    ]
+}

@@ -1,4 +1,0 @@
-{
-    "heading": "Welcome to YourProject",
-    "body": "This example card demonstrates content rendered from /data/card.json.\n\nCustomize the content, configure your site, and extend its functionality with Pixelian modules.\n\nRun ./setup.sh to configure your project."
-}

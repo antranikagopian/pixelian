@@ -1,0 +1,7 @@
+# robots.txt for Pixelian projects.
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://YourDomain/sitemap.xml

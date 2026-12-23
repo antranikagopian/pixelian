@@ -6,7 +6,7 @@
  * @author Antranik Agopian <hello@antranik.dev>
  */
 
-export const CORE_VERSION = '3.2.0';
-export const CORE_BUILD_DATE = '20261219';
+export const CORE_VERSION = '3.2.1';
+export const CORE_BUILD_DATE = '20261223';
 export const CORE_CODE_NAME = 'Pixelian';
 export const CORE_SITE_DATA_SCHEMA = 3;

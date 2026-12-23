@@ -1,11 +1,40 @@
 # Changelog
 
-All notable changes to Pixelian are documented in this file.
+All notable changes to Pixelian Core and its associated installation tools are documented in this file.
 
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [3.2.1] - 2026-12-23
+
+### Added
+
+- Unified project installation and configuration through `install.sh` using local component sources.
+- Automatic module registration and minimum Core version validation.
+- Format-aware substitution of project placeholders.
+- Installation-scoped storage identifier generation.
+- Independent installation of standalone domain forwarding and HTTP error pages.
+- Runtime-only installation with shared license consolidation.
+- Protection against overwriting existing destination directories.
+- Installer command help and version information.
+
+### Changed
+
+- Organize the Core distribution under `core/` within the shared Pixelian repository.
+- Centralize project installation and configuration through Pixelian Installer.
+- Relocate standalone forwarding and HTTP error pages and the nginx configuration example to the repository-level `examples/` directory.
+- Update to Pixelian License 2.1, introduce prohibited-use restrictions, clarify licensee responsibility and attribution requirements across software types, and remove dependencies on external documentation.
+
+### Removed
+
+- Remove the standalone `setup.sh` script from the Core distribution.
+
+### Fixed
+
+- Register only the bundled Card module in the default `data/modules.json` configuration.
+- Use the copyright holder placeholder consistently in fallback copyright declarations.
 
 ## [3.2.0] - 2026-12-19
 
@@ -295,24 +324,26 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Establish `@modified-by` attribution for changes to shipped files.
 - Define `Powered by Antranik.dev` and `Extends Antranik.dev` attribution rules.
 
-[Unreleased]: ../../compare/v3.2.0...HEAD
+[Unreleased]: ../../../compare/core/v3.2.1...HEAD
 
-[3.2.0]: ../../compare/v3.1.0...v3.2.0
+[3.2.1]: ../../../compare/v3.2.0...core/v3.2.1
 
-[3.1.0]: ../../compare/v3.0.0...v3.1.0
+[3.2.0]: ../../../compare/v3.1.0...v3.2.0
 
-[3.0.0]: ../../compare/v2.0.0...v3.0.0
+[3.1.0]: ../../../compare/v3.0.0...v3.1.0
 
-[2.0.0]: ../../compare/v1.3.0...v2.0.0
+[3.0.0]: ../../../compare/v2.0.0...v3.0.0
 
-[1.3.0]: ../../compare/v1.2.2...v1.3.0
+[2.0.0]: ../../../compare/v1.3.0...v2.0.0
 
-[1.2.2]: ../../compare/v1.2.1...v1.2.2
+[1.3.0]: ../../../compare/v1.2.2...v1.3.0
 
-[1.2.1]: ../../compare/v1.2.0...v1.2.1
+[1.2.2]: ../../../compare/v1.2.1...v1.2.2
 
-[1.2.0]: ../../compare/v1.1.0...v1.2.0
+[1.2.1]: ../../../compare/v1.2.0...v1.2.1
 
-[1.1.0]: ../../compare/v1.0.0...v1.1.0
+[1.2.0]: ../../../compare/v1.1.0...v1.2.0
 
-[1.0.0]: ../../releases/tag/v1.0.0
+[1.1.0]: ../../../compare/v1.0.0...v1.1.0
+
+[1.0.0]: ../../../releases/tag/v1.0.0

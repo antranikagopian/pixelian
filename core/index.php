@@ -173,11 +173,11 @@ if (is_readable($siteDataPath))
 }
 
 // Resolve copyright independently of JavaScript initialization.
-$fallbackCopyright = $siteData['copyright'] ?? '&copy; {year} YourProject';
+$fallbackCopyright = $siteData['copyright'] ?? '&copy; {year} YourCopyright';
 
 if (!is_string($fallbackCopyright))
 {
-    $fallbackCopyright = '&copy; {year} YourProject';
+    $fallbackCopyright = '&copy; {year} YourCopyright';
 }
 
 $fallbackCopyright = trim(html_entity_decode(
@@ -1892,7 +1892,7 @@ foreach ($activeModules as $name)
             </button>
 
             <div class="copyright" style="display:none">
-                © <?php echo date('Y'); ?> YourProject
+                &copy; <?php echo date('Y'); ?> YourCopyright
             </div>
 
             <div class="legal-attribution" style="display:none">
