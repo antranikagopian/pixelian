@@ -1,0 +1,60 @@
+# DEFAULT LINE ENDINGS
+
+* text=auto eol=lf
+
+# BINARY FILES
+
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.bmp    binary
+*.gif    binary
+*.webp   binary
+*.avif   binary
+*.heic   binary
+*.ico    binary
+*.woff   binary
+*.woff2  binary
+*.ttf    binary
+*.otf    binary
+*.eot    binary
+*.mp4    binary
+*.webm   binary
+*.mp3    binary
+*.wav    binary
+*.ogg    binary
+*.zip    binary
+*.pdf    binary
+*.psd    binary
+*.ai     binary
+
+# TEXT FILES
+
+*.md           text eol=lf
+*.markdown     text eol=lf
+*.js           text eol=lf
+*.mjs          text eol=lf
+*.css          text eol=lf
+*.php          text eol=lf
+*.json         text eol=lf
+*.webmanifest  text eol=lf
+*.html         text eol=lf
+*.txt          text eol=lf
+*.conf         text eol=lf
+*.py           text eol=lf
+*.sh           text eol=lf
+*.map          text eol=lf
+*.svg          text eol=lf
+*.yml          text eol=lf
+*.yaml         text eol=lf
+
+# GITHUB LINGUIST
+
+*.css  linguist-vendored=false
+*.js   linguist-vendored=false
+*.mjs  linguist-vendored=false
+
+# DOCUMENTATION FILES
+
+*.md        linguist-documentation
+*.markdown  linguist-documentation

@@ -1,0 +1,63 @@
+{
+    "panel":
+    {
+        "enabled": true,
+        "id": "quote"
+    },
+    "display":
+    {
+        "title": "Quote",
+        "showTitle": true,
+        "titlePosition": "top-left",
+        "showAuthor": true,
+        "showSource": false,
+        "showCounter": true,
+        "counterPosition": "auto",
+        "showTags": true,
+        "showPublishedAt": true,
+        "showCopy": true,
+        "showLink": true,
+        "showCollection": true,
+        "showControls": true
+    },
+    "deepLinks":
+    {
+        "pathEnabled": true,
+        "pathPrefix": ""
+    },
+    "rotation":
+    {
+        "enabled": true,
+        "intervalMs": 15000,
+        "transitionMs": 200,
+        "shuffle": false
+    },
+    "quotes":
+    [
+        {
+            "id": "rewarding-problems",
+            "text": "The most rewarding problems are the ones without obvious answers.",
+            "author": "Antranik Agopian",
+            "publishedAt": "20261218",
+            "tags": [
+                "Rewarding Problems",
+                "Problem Solving",
+                "Design Thinking",
+                "Ambiguity",
+                "Creative Process"
+            ]
+        },
+        {
+            "id": "keep-learning",
+            "text": "Once you stop learning, you start dying.",
+            "author": "Albert Einstein",
+            "tags": [
+                "Learning",
+                "Growth",
+                "Curiosity",
+                "Personal Development",
+                "Lifelong Learning"
+            ]
+        }
+    ]
+}

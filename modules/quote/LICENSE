@@ -1,0 +1,725 @@
+Pixelian License 2.1
+
+Copyright (c) 2026 Antranik Agopian <hello@antranik.dev>
+
+SPDX-License-Identifier: LicenseRef-Pixelian-2.1
+
+
+PREAMBLE
+
+This license governs the use, modification, and distribution of
+Pixelian (the "Software"), a source-available software project
+authored by Antranik Agopian, including its core foundation,
+modules, libraries, services, tools, and associated materials.
+
+It is designed to permit lawful personal and commercial use,
+modification, and distribution without licensing fees, while
+protecting the Software's identity, preserving its original
+authorship, and requiring visible attribution.
+
+The Software must not be used for unlawful or prohibited harmful
+activities as defined in section 10.
+
+This license is not a template for your own projects. It governs the
+Software and its incorporated components, not independently authored
+applications built using it.
+
+Applications built with the Software may be named, distributed, and
+licensed however their authors choose, subject to the requirements
+applicable to the incorporated Software.
+
+
+1. PERMISSION
+
+You are granted a worldwide, royalty-free, non-exclusive, perpetual
+license, subject to the conditions below, to:
+
+  a. Use the Software for lawful purposes, including commercial
+     purposes, subject to section 10.
+  b. Copy and distribute the Software, in source or compiled form.
+  c. Modify the Software and create derivative works.
+  d. Incorporate the Software into larger applications and distribute
+     those applications under licensing terms of your choice.
+
+The permissions in section 1.d do not grant permission to relicense
+the Software itself, remove its existing license conditions, or
+redistribute it as an independently branded replacement for the
+Software.
+
+All permissions granted under this license are conditioned on
+compliance with its applicable terms and conditions, including
+the prohibited-use requirements in section 10.
+
+No express patent license is granted by this license.
+
+
+2. ATTRIBUTION
+
+When you use, copy, modify, distribute, or deploy the Software,
+you must comply with the following requirements where applicable.
+
+  a. COPYRIGHT AND SOURCE HEADERS
+
+     Retain the original copyright and license notices in all copies
+     of the Software.
+
+     Where compilation, minification, or the distribution format
+     prevents retention of notices within individual files, preserve
+     the applicable notices in accompanying legal materials.
+
+     Original source files containing "@copyright", "@license", or
+     "@author" lines must retain those lines unchanged, whether the
+     files are redistributed with or without modifications.
+
+     You may add additional notices identifying your own
+     contributions, provided they do not replace, obscure, or
+     misrepresent the original authorship.
+
+  b. LICENSE PRESERVATION
+
+     Retain this LICENSE file, or its complete text, with any source
+     or compiled distribution containing the Software.
+
+     When the Software is distributed as part of a larger application,
+     its license may be included in a third-party licenses or notices
+     directory.
+
+     This requirement does not make the Pixelian License the license
+     of the independently authored application.
+
+     For hosted applications where the Software itself is not
+     distributed to recipients, the runtime attribution requirements
+     in section 2.d still apply.
+
+  c. MODIFICATION HEADERS
+
+     When modifying an original code file distributed with the
+     Software, you must:
+
+       - Retain its original "@copyright" line, where present.
+       - Retain its original "@license" line, where present.
+       - Retain its original "@author" line, where present.
+       - Add a "@modified-by" line identifying the modifier.
+
+     The "@modified-by" line must use the following format:
+
+       @modified-by Name <email@example.test> on YYYYMMDD
+
+     The date must identify when the modification was made, using
+     the YYYYMMDD format.
+
+     Additional modifiers may add their own "@modified-by" lines
+     without removing previous entries.
+
+     These requirements apply to original source code and stylesheet
+     files, regardless of programming language or file format, where
+     the format supports source comments.
+
+     They also apply to files containing copied and modified Pixelian
+     source code, where the file format supports source comments.
+
+     Configuration Changes as defined in section 9 are exempt from
+     the modification-header requirement, provided no original
+     implementation code is otherwise modified.
+
+     Configuration files and other non-code files that do not support
+     such headers are also exempt from this requirement.
+
+     Modifying code without adding the required "@modified-by" line
+     constitutes a license violation. The absence of this line does
+     not qualify modified code for unmodified attribution.
+
+  d. RUNTIME ATTRIBUTION
+
+     Any application distributed or deployed for use by others that
+     incorporates a substantial portion of the Software must display
+     a clear attribution to Pixelian.dev.
+
+     This requirement also applies to redistributions and unofficial
+     forks of the Software itself.
+
+     A substantial portion means original Pixelian code, styling,
+     layout components, modules, or core primitives that perform a
+     material functional or structural role in the application.
+
+     Incidental use of a small, isolated code fragment that does not
+     materially incorporate the Software's functionality or structure
+     does not, by itself, trigger runtime attribution.
+
+     For applications with a graphical user interface, attribution
+     must appear in a location accessible within two clicks or
+     equivalent interactions from the main interface, such as a
+     footer, About screen, or equivalent location.
+
+     Where hyperlinks are supported, "Pixelian.dev" must link to
+     https://pixelian.dev.
+
+     For command-line tools, libraries, backend services, APIs,
+     scripts, and other software without a graphical user
+     interface, equivalent attribution must appear in accompanying
+     documentation, distribution notices, or accessible help,
+     version, or About information.
+
+     For hosted services without a user-facing interface or
+     distributed documentation, attribution must appear in
+     documentation or notices reasonably accessible to their users.
+
+     Attribution is not required within machine-readable responses,
+     generated files, or operational logs solely to satisfy this
+     section.
+
+     The required attribution depends on whether the Software's
+     original code has been modified.
+
+
+     UNMODIFIED CODE
+
+     If the application or redistributed Software contains original
+     Pixelian code and no Code Modifications to any of that code,
+     the attribution must read:
+
+       "Powered by Pixelian.dev"
+
+     The default runtime attribution provided by the Software
+     satisfies this requirement when displayed as required by
+     this section.
+
+     The following do not count as Code Modifications:
+       - Configuration Changes as defined in section 9.
+       - Adding independently authored modules.
+       - Adding independently authored source code or
+         stylesheet files.
+       - Adding new data or configuration files.
+       - Building application-specific functionality without altering
+         or adapting existing Pixelian source code.
+
+     These activities preserve the unmodified attribution tier,
+     provided no original Pixelian code is otherwise modified.
+
+
+     MODIFIED CODE
+
+     If the application or redistributed Software contains Code
+     Modifications to any original Pixelian code, the attribution
+     must read:
+
+       "Extends Pixelian.dev"
+
+     An equivalent phrase is permitted if it clearly identifies
+     Pixelian.dev as the source of the extended work and does not
+     imply that the copyright holder authored the application.
+
+     A Code Modification includes:
+
+       - Editing an Original Code File.
+       - Removing or replacing original implementation code.
+       - Changing original layouts, styling, components, modules,
+         services, or core logic.
+       - Copying original Pixelian code into another file and
+         modifying that copied code.
+
+     The size of the modification does not matter.
+
+     Changing even one line of original Pixelian implementation
+     code triggers the modified attribution tier.
+
+     Attribution is determined by actual code modifications, not
+     solely by the presence or absence of "@modified-by" annotations.
+
+     Removing or failing to add a required annotation does not
+     exempt the application from the modified attribution tier.
+
+
+     GENERAL ATTRIBUTION RULES
+
+     In both tiers:
+
+       - Attribution must identify Pixelian.dev as the source.
+       - Attribution must be visible or reasonably discoverable.
+       - Attribution must not be deliberately hidden or obscured.
+       - Attribution must not imply personal authorship or endorsement
+         by Antranik Agopian.
+       - Unmodified attribution must use the required wording.
+       - Equivalent modified attribution must preserve the same
+         meaning.
+
+     Removing, obscuring, or replacing the required attribution
+     in a manner that does not comply with this section constitutes
+     a violation of this license.
+
+
+3. APPLICATIONS BUILT WITH THE SOFTWARE
+
+Applications developed using the Software may be named, sold,
+distributed, and licensed however their authors choose, subject
+to the applicable conditions of this license.
+
+This license does not require application authors to:
+
+  a. Publish their independently authored source code.
+  b. License their independently authored code under this license.
+  c. Use the Pixelian name as their application's name.
+  d. Obtain additional permission for lawful commercial application
+     use that complies with this license.
+
+However, original Pixelian code incorporated into an application
+remains governed by the Pixelian License.
+
+The application's independent code and the incorporated Software
+may therefore be subject to different licensing terms.
+
+The attribution requirements in section 2 apply to qualifying
+applications, including commercially distributed applications.
+
+The prohibited-use requirements in section 10 apply to all use
+of the Software, including its incorporation into independently
+authored applications.
+
+Including the Pixelian License in third-party notices does not
+make that license applicable to independently authored application
+code.
+
+An application must not be presented as an independently developed
+replacement for the Software when its primary purpose is to
+redistribute Pixelian itself or a modified version of it,
+regardless of its software type, purpose, or distribution format.
+
+Such distributions are governed by the name-preservation requirements
+in section 4.
+
+
+4. NAME PRESERVATION
+
+The Software must continue to be identified as "Pixelian".
+
+Forks, modified versions, and derivative distributions of the
+Software itself must preserve the Pixelian identity, regardless
+of their programming language, purpose, architecture, or
+distribution format.
+
+You may not:
+
+  a. Rename the Software to an unrelated project name.
+  b. Redistribute Pixelian under a different identity while concealing
+     or replacing its original project name.
+  c. Present modified Pixelian code as an independently authored
+     replacement for the Software without identifying its
+     Pixelian origin.
+  d. Remove the Pixelian identity from a fork to imply that the
+     underlying Software was developed independently.
+
+Unofficial forks may use descriptive qualifiers, such as:
+
+  "Pixelian - Unofficial Fork"
+  "Pixelian - Community Edition"
+  "Pixelian (Modified by [Contributor])"
+
+Such identifiers must clearly distinguish the fork from the official
+Pixelian project.
+
+Forks must not claim to be official releases or imply endorsement,
+maintenance, or supervision by the original copyright holder without
+written permission.
+
+This requirement applies to the Software itself, not to applications
+built using the Software.
+
+Applications may use any name or brand chosen by their authors,
+provided they comply with the applicable conditions of this
+license.
+
+The name-preservation requirement does not prevent developers from
+creating original software inspired by general ideas or concepts
+used in Pixelian, provided they do not reproduce protected Pixelian
+code in violation of this license.
+
+
+5. TRADEMARK AND BRAND PROTECTION
+
+The names "Antranik", "Antranik Agopian", "Antranik.dev", and
+"Antranik.am" identify the copyright holder and author.
+
+The names "Pixelian", "Pixelian.dev", and "Pixelian.net" identify
+the Software and its project.
+
+These names, together with their associated logos and branding,
+remain subject to the applicable rights of their respective owners.
+
+No general trademark license is granted.
+
+You may not use these names or associated logos as the primary brand
+of an unrelated product, service, or application without written
+permission from the applicable rights holder.
+
+Requests for written permission should be sent to hello@antranik.dev.
+
+Limited use of the Pixelian name is permitted when necessary to:
+
+  a. Identify the original Software.
+  b. Fulfill the attribution requirements in section 2.
+  c. Preserve the Software's name under section 4.
+  d. Truthfully describe compatibility with or derivation from
+     the Software.
+
+An unofficial fork may use the Pixelian name as part of its required
+identification of the Software, provided it is clearly identified as
+unofficial and does not impersonate the official project.
+
+Such permitted identification does not grant permission to use
+official project logos, falsely claim endorsement, or present a
+modified distribution as an official Pixelian release.
+
+
+     RESERVED AUTHOR ATTRIBUTION
+
+     The following phrases are reserved for projects authored by
+     Antranik Agopian or created under his direct supervision:
+
+       "Powered by Antranik.dev"
+       "Built by Antranik.dev"
+
+     Close variants that imply the same authorship or supervision
+     are also reserved.
+
+     Third parties may not display these phrases on applications
+     not authored or directly supervised by Antranik Agopian without
+     written permission.
+
+     Crediting Antranik Agopian as the original author of Pixelian
+     is expressly permitted.
+
+     Such credit must not imply that he authored, approved,
+     maintained, or supervised the third-party application.
+
+
+     ATTRIBUTION IS NOT ENDORSEMENT
+
+     The attribution required by section 2 identifies the Software's
+     origin only.
+
+     It does not represent endorsement, partnership, certification,
+     sponsorship, or authorship of the application by the copyright
+     holder.
+
+
+     TRANSFER OF OWNERSHIP
+
+     The copyright holder may transfer or assign the Software's
+     copyrights and associated trademark rights to a successor
+     entity, including a company established to maintain Pixelian.
+
+     Such a transfer does not invalidate existing license grants.
+
+     The successor takes ownership subject to existing permissions
+     granted under this license and may enforce its applicable terms
+     and conditions to the extent permitted by law.
+
+
+6. CONDITIONS, TERMINATION, AND CURE
+
+The permissions granted by this license remain effective only while
+the licensee complies with its conditions.
+
+If a licensee violates the applicable terms, the license to the
+Software terminates automatically.
+
+A licensee who becomes aware of a violation may restore compliance
+by curing the violation within 30 days of:
+
+  a. First becoming aware of the violation; or
+  b. Receiving written notice identifying the violation;
+
+whichever occurs first.
+
+Curing a violation means taking reasonable and concrete steps to
+resolve the specific non-compliance.
+
+Examples include:
+
+  - Restoring missing copyright or license notices.
+  - Restoring removed Pixelian attribution.
+  - Replacing "Powered by Pixelian.dev" with
+    "Extends Pixelian.dev" after code modification.
+  - Adding omitted "@modified-by" annotations.
+  - Correcting an improperly renamed fork.
+  - Removing misleading trademarks or branding.
+  - Removing claims of official endorsement or authorship.
+
+If an eligible violation is fully cured within the permitted period,
+the license is automatically reinstated upon completion of the cure.
+
+Reinstatement does not automatically waive liability for violations
+that occurred before the cure.
+
+The following violations are not eligible for automatic
+reinstatement:
+
+  a. A repeated violation of substantially the same obligation
+     following a previous cure.
+  b. A deliberate violation involving concealment,
+     misrepresentation, or bad faith.
+  c. A violation of the prohibited-use requirements in section 10.
+
+In such cases, reinstatement requires express written permission
+from the copyright holder.
+
+Obtaining another copy of the Software does not, by itself,
+restore terminated permissions or establish a new license grant
+under this license.
+
+Upon termination, the licensee must cease all use, modification,
+and distribution of the Software under this license, except
+for actions strictly necessary to cure an eligible violation
+or actions required by applicable law.
+
+Termination does not affect the rights of other recipients who
+remain independently compliant with this license.
+
+Termination or reinstatement does not relieve the licensee of
+responsibility for prior unlawful or prohibited activities.
+
+A separate, unintentional violation of a different obligation may
+qualify for its own cure period, provided it is not excluded from
+automatic reinstatement under this section.
+
+The copyright holder may grant additional reinstatement rights in
+writing at their discretion.
+
+
+7. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+NONINFRINGEMENT.
+
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR
+ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+THESE LIMITATIONS APPLY TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE
+LAW.
+
+THE LICENSEE IS RESPONSIBLE FOR THE LICENSEE'S USE, MODIFICATION,
+DEPLOYMENT, AND DISTRIBUTION OF THE SOFTWARE, INCLUDING COMPLIANCE
+WITH APPLICABLE LAWS AND THE CONDITIONS OF THIS LICENSE.
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE AUTHORS
+AND COPYRIGHT HOLDERS SHALL NOT BE LIABLE FOR UNLAWFUL ACTS,
+PROHIBITED ACTIVITIES, MISUSE, OR HARM CAUSED BY THE LICENSEE
+OR OTHER THIRD PARTIES USING THE SOFTWARE.
+
+NOTHING IN THIS LICENSE EXCLUDES OR LIMITS LIABILITY THAT
+CANNOT LAWFULLY BE EXCLUDED OR LIMITED.
+
+
+8. THIRD-PARTY COMPONENTS
+
+Except where expressly identified otherwise, all components and
+assets distributed as part of the Software are governed by this
+license.
+
+Third-party components, where included, remain governed by their
+respective licenses. Their copyright notices, license terms, and
+attribution requirements remain in effect.
+
+Any third-party license texts, copyright notices, and attribution
+notices required by their respective licenses must accompany the
+applicable distribution.
+
+
+9. DEFINITIONS
+
+"Software"
+
+Means the source code, components, modules, stylesheets, assets,
+configuration files, data files, documentation, and other materials
+released under this license as part of Pixelian by the copyright
+holder or an authorized successor, including protected portions
+incorporated into modified versions.
+
+
+"Application"
+
+Means a software product, website, service, library, utility, script,
+or other implementation built using the Software, regardless of its
+programming language, platform, interface, or execution environment,
+whose primary purpose is to provide independent functionality
+rather than redistribute the Software itself or a modified
+version of it.
+
+
+"Original Code File"
+
+Means a source code or stylesheet file originally distributed as
+part of the Software, regardless of programming language or file
+format, containing part of the Software's implementation.
+
+
+"Code Modification"
+
+Means changing, removing, replacing, or adapting original Pixelian
+code, including modifications made to copied portions of that code.
+
+Code Modifications include changes to original source files even
+when the resulting behavior remains substantially the same.
+
+Adding independently authored files without changing or adapting
+original Pixelian code is not a Code Modification.
+
+Configuration Changes as defined in this section do not
+constitute Code Modifications.
+
+Mechanical compilation, minification, and format conversion
+that do not alter the original source implementation do not,
+by themselves, constitute Code Modifications.
+
+
+"Configuration Change"
+
+Means editing configuration, metadata, or application-specific data
+without changing original Pixelian implementation code.
+
+Configuration Changes include edits to designated configuration
+files, application metadata, application-specific data, and
+placeholder substitutions performed by official installation
+and configuration tools, including designated placeholders
+within Original Code Files.
+
+Configuration Changes do not trigger the modified attribution tier.
+
+
+"Modify"
+
+Means to change, remove, replace, or add to the contents of any file
+originally distributed with the Software.
+
+Not every modification is a Code Modification.
+
+Configuration Changes and changes to non-code documentation may be
+modifications in the general sense but are excluded from the
+modified-code attribution tier.
+
+
+"Fork"
+
+Means a separately maintained or redistributed version of the
+Software itself, whether modified or unmodified, regardless of
+its programming language, purpose, architecture, or distribution
+format.
+
+A fork remains subject to the applicable conditions of this
+license.
+
+An independently authored application incorporating the Software
+is not, solely for that reason, a fork.
+
+
+"Substantial Portion"
+
+Means original Pixelian code, styles, layouts, modules, or primitives
+incorporated into another product in a manner that plays a material
+functional or structural role.
+
+An isolated, incidental code fragment does not automatically
+constitute a substantial portion.
+
+
+"Official Pixelian"
+
+Means any version of the Software or its components released or
+expressly designated as official by the copyright holder or an
+authorized successor.
+
+Independent forks are not official releases unless expressly
+authorized in writing.
+
+
+10. LAWFUL USE AND PROHIBITED ACTIVITIES
+
+The Software is licensed exclusively for lawful purposes, subject
+to the restrictions established in this section.
+
+You must comply with all laws, regulations, and legally binding
+obligations applicable to your use, modification, deployment,
+and distribution of the Software, including applicable local,
+national, and international legal requirements.
+
+You may not use, modify, deploy, or distribute the Software,
+directly or indirectly, for the purpose of:
+
+  a. Committing, facilitating, or knowingly supporting unlawful
+     activities.
+
+  b. Intentionally causing wrongful harm to individuals,
+     communities, organizations, property, or the environment,
+     whether or not such conduct is expressly prohibited by law.
+
+  c. Facilitating violence, terrorism, human trafficking,
+     exploitation, abuse, or violations of human rights.
+
+  d. Committing fraud, identity theft, extortion, deceptive
+     impersonation, or other malicious activities.
+
+  e. Conducting unauthorized access, malicious cyber activities,
+     data theft, or unlawful interference with computer systems,
+     networks, or digital services.
+
+  f. Conducting unlawful surveillance, harassment, or violations
+     of privacy or personal data protection rights.
+
+  g. Violating applicable sanctions, export controls, or other
+     legally binding restrictions.
+
+  h. Knowingly providing the Software to another party for any
+     purpose prohibited by this section.
+
+Lawful activities undertaken for legitimate security research,
+authorized testing, education, prevention of harm, or protection
+of human rights are not prohibited solely because they involve
+the study or investigation of prohibited activities.
+
+
+     RESPONSIBILITY
+
+     Each licensee is responsible for their own actions and
+     omissions involving the Software and for compliance with
+     the laws applicable to those activities.
+
+     The availability of the Software does not constitute
+     authorization, encouragement, approval, or endorsement
+     of unlawful or prohibited activities by Antranik Agopian,
+     the copyright holder, or the Software's contributors.
+
+     The licensee remains responsible for the legal consequences
+     of their unlawful or prohibited activities, to the extent
+     established by applicable law.
+
+
+     TERMINATION
+
+     Any violation of this section constitutes a violation of
+     this license and results in termination of the applicable
+     license permissions under section 6.
+
+     A licensee whose permissions have been terminated for a
+     violation of this section is not eligible for automatic
+     reinstatement.
+
+     Following termination under this section, further use of the
+     Software under this license is prohibited unless the copyright
+     holder expressly reinstates the license in writing.
+
+     The copyright holder reserves the right to pursue available
+     legal remedies to the extent permitted by applicable law.
+
+
+     SEVERABILITY
+
+     If any provision of this license is determined to be invalid
+     or unenforceable under applicable law, the remaining
+     provisions remain effective to the extent permitted by law.
+
+
+END OF TERMS

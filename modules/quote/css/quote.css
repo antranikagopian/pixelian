@@ -1,0 +1,349 @@
+/**
+ * Theme-aware quotation panel and navigation styles.
+ *
+ * @copyright Copyright (c) 2026 Antranik Agopian
+ * @license Pixelian License (see LICENSE)
+ * @author Antranik Agopian <hello@antranik.dev>
+ */
+
+/* LAYOUT */
+
+.module-quote
+{
+    --module-quote-accent: var(--panel-accent);
+    --module-quote-muted: rgba(var(--panel-text-rgb), 0.7);
+    --module-quote-gap: 1.125rem;
+    --fs-module-quote-md: 0.9rem;
+    --fs-module-quote-sm: var(--fs-ui-sm, 0.75rem);
+}
+
+#module:has(> .module-quote:not(.is-unframed):not(.is-window))
+{
+    width: 100%;
+}
+
+.module-quote.core-panel:not(.is-unframed):not(.is-window)
+{
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    min-width: 0;
+    max-width: 48rem;
+    min-height: min(100vh, clamp(8rem, 24vh, 14rem));
+    min-height: min(100dvh, clamp(8rem, 24dvh, 14rem));
+}
+
+.module-quote.core-panel.is-collection:not(.is-unframed):not(.is-window)
+{
+    max-width: 62.5rem;
+}
+
+.module-quote.core-panel.is-window:not(.is-maximized)
+{
+    width: min(48rem, var(--panel-window-available-width, calc(100vw - 3.5rem)));
+    max-width: var(--panel-window-available-width, calc(100vw - 3.5rem));
+}
+
+.module-quote > .core-panel-content
+{
+    container-type: inline-size;
+
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--module-quote-gap);
+    padding: 1rem;
+    min-width: 0;
+}
+
+.module-quote.is-window > .core-panel-content
+{
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.module-quote.is-window > .core-panel-content > *
+{
+    flex-shrink: 0;
+}
+
+.module-quote.is-unframed
+{
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.module-quote.is-unframed > .core-panel-content
+{
+    padding: 0;
+}
+
+.module-quote [hidden]
+{
+    display: none;
+}
+
+.module-quote-row, .module-quote-slot
+{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.module-quote-row
+{
+    justify-content: space-between;
+}
+
+.module-quote-slot-right
+{
+    justify-content: flex-end;
+    margin-inline-start: auto;
+}
+
+.module-quote .module-quote-title
+{
+    margin: 0;
+    color: var(--module-quote-accent);
+    font-size: var(--fs-module-quote-md);
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+/* CONTENT */
+
+.module-quote-content
+{
+    margin: 0;
+    min-block-size: 3.25rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+.module-quote:not(.is-unframed):not(.is-window) .module-quote-content
+{
+    margin-block: auto;
+}
+
+.module-quote.is-window:not(.is-collection) .module-quote-content
+{
+    margin-block: auto;
+}
+
+.module-quote.is-unframed .module-quote-content
+{
+    min-block-size: 0;
+}
+
+.module-quote-text
+{
+    display: inline;
+    margin: 0;
+    font-size: var(--fs-module-quote-md);
+    white-space: pre-wrap;
+}
+
+.module-quote-caption
+{
+    display: inline-block;
+    max-width: 100%;
+    margin: 0;
+    margin-inline-start: 0.35em;
+
+    color: var(--module-quote-muted);
+    font-size: var(--fs-module-quote-sm);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* METADATA */
+
+.module-quote-metadata
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+
+    min-width: 0;
+    font-size: var(--fs-module-quote-sm);
+}
+
+.module-quote .core-tags
+{
+    font-size: var(--fs-module-quote-sm);
+}
+
+.module-quote-date
+{
+    margin-inline-start: auto;
+
+    color: var(--module-quote-muted);
+    font-size: var(--fs-module-quote-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* NAVIGATION */
+
+.module-quote-counter
+{
+    color: var(--module-quote-muted);
+    font-size: var(--fs-module-quote-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.module-quote-footer
+{
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--site-control-gap, 0.375rem);
+
+    min-width: 0;
+}
+
+.module-quote-controls
+{
+    justify-content: flex-end;
+    margin-inline-start: auto;
+}
+
+/* COLLECTION */
+
+.module-quote-collection
+{
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.module-quote-collection-item
+{
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.module-quote-collection-item + .module-quote-collection-item
+{
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--panel-border);
+}
+
+.module-quote-collection-id
+{
+    min-width: 0;
+
+    color: var(--module-quote-muted);
+    font-size: var(--fs-module-quote-sm);
+    overflow-wrap: anywhere;
+}
+
+.module-quote-collection-id-value
+{
+    max-width: 100%;
+    padding: 0;
+
+    appearance: none;
+    background: none;
+    border: 0;
+    color: var(--module-quote-accent);
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.module-quote-collection-id-value:hover
+{
+    text-decoration: underline;
+}
+
+.module-quote-collection-id-value:focus-visible
+{
+    outline: 2px dashed var(--module-quote-accent);
+    outline-offset: 0.125rem;
+}
+
+.module-quote-collection-body
+{
+    display: flex;
+    align-items: center;
+    gap: 0.375rem 0.75rem;
+    min-width: 0;
+}
+
+.module-quote-collection-text
+{
+    flex: 1;
+    min-width: 0;
+
+    font-size: var(--fs-module-quote-md);
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.module-quote-collection-actions
+{
+    flex: none;
+    justify-content: flex-end;
+    max-width: 100%;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px), (max-height: 450px)
+{
+    .module-quote
+    {
+        --module-quote-gap: 0.875rem;
+    }
+
+    .module-quote:not(.is-unframed) > .core-panel-content
+    {
+        padding: 0.875rem;
+    }
+}
+
+@container (max-width: 480px)
+{
+    .module-quote-collection-body
+    {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .module-quote-collection-actions
+    {
+        justify-content: flex-start;
+    }
+
+    .module-quote .core-actions:not(.module-quote-collection-actions) > .core-action:not(.is-icon-only)
+    {
+        width: var(--core-action-size);
+        padding: 0;
+    }
+
+    .module-quote .core-actions:not(.module-quote-collection-actions) > .core-action .core-action-label
+    {
+        display: none;
+    }
+}

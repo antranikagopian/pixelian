@@ -4,7 +4,9 @@ Modules extend Pixelian Core with independently versioned functionality.
 
 ## Modules
 
-No additional modules are publicly available at this time.
+| Module                   | Covers                                                  |
+| ------------------------ | ------------------------------------------------------- |
+| [Quote](quote/README.md) | Quotation rotation, collections, and quotation windows. |
 
 ## Development
 
